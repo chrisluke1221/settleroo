@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const base=process.argv[2]
 assert.match(base,/^https:\/\/(?:[a-z0-9-]+--)?settleroo\.netlify\.app$/)
-const file=path=>readFileSync('dist/combined/'+path)
+const dir=process.argv[3]||'../build'
+const file=path=>readFileSync(dir+'/'+path)
 const legacy=file('existing.html').toString()
 const main=legacy.match(/src="(\/static\/js\/main\.[a-z0-9]+\.js)"/)[1]
 const health=await fetch(base+'/api/health',{redirect:'error'})

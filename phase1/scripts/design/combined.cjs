@@ -2,7 +2,8 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const legacy=process.argv[2]||'../build'
-const out='dist/combined'
+const out=process.argv[3]==='--publish'?'../build':'dist/combined'
+if(path.resolve(legacy)===path.resolve(out))throw Error('Use a separate dashboard build directory')
 const read=f=>fs.readFileSync(f,'utf8')
 if(!read('dist/client/app.js').includes('Open your existing dashboard'))throw Error('Build with SETTLEROO_COMBINED=yes first')
 if(read(path.join(legacy,'_redirects')).trim().replace(/\s+/g,' ')!=='/* /index.html 200')throw Error('Review changed legacy routes first')

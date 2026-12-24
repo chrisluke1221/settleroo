@@ -39,7 +39,8 @@ supabase/
 ## Development
 
 ```bash
-npm install
+npm ci
+npm ci --prefix phase1 --include=dev
 npm start        # http://localhost:3000
 npm test         # CI=true npx react-scripts test
 npm run build
@@ -49,7 +50,9 @@ Schema changes go through `supabase/migrations/` — see that folder's `README.m
 
 ## Deployment
 
-Auto-deploys to Netlify (`roomietab.netlify.app`) from `main`.
+Netlify builds `main` for [Settleroo](https://settleroo.netlify.app/). Use Node 22.12+ and export the two public Supabase settings in `.env.example` before building. The root build combines the public beta with the original dashboard. The original feature list above applies to the dashboard. The private beta uses fictional data, authenticated resident links and simulated delivery.
+
+**Release check** — Every fresh deploy needs separate workspace activation. Use the [combined release checklist](docs/2026-12-24-combined-release.md) before pushing production changes. See the [landlord test guide](docs/2026-12-24-settleroo-beta-test.md) for expected results.
 
 ## Support
 

@@ -1,5 +1,7 @@
 # Phase 1 · Accounts and isolated preview
 
+> Historical release notes. Use the [current combined build and release checklist](2026-12-24-combined-release.md) for future deployments.
+
 Base is main at 0ab9a49e. The initial test used an independent draft. The owner then requested the new homepage on the production domain while retaining all existing data. The standalone phase1 package preserves the design and sample workspace flow of the private beta. The combined deployment serves the new experience at the root and the existing app at its original dashboard, login and tenant URLs. The preview has a public sign-in shell. Restrict saved records using Supabase authentication, a one-use enrolment ticket and a server-only credential for the preview.
 
 ## Boundaries
