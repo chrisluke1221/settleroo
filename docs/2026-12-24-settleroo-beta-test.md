@@ -4,10 +4,17 @@ Use [settleroo.netlify.app](https://settleroo.netlify.app/). Close any older tab
 
 Use fictional names, sample bills and the example PayID. Do not pay, forward real bills, share invitations or send resident links to tenants. The original dashboard is still live. Keep test entries out of it.
 
-## 1 · Check the existing app
+## 1 · Check the homepage and existing app
+
+1. In a signed-out window, open both [the domain](https://settleroo.netlify.app) and [the domain with a slash](https://settleroo.netlify.app/). Both should say **Split shared bills, down to the day.** If an old tab is still showing the previous version, reload it once.
+2. In the Harbour House example, change Sam’s stay from 15 to 30 days. Alex and Sam should change from $130 and $80 to $105 each. Select **15 days** to reset.
+3. Select **Watch the tour**. Pause and select the payment example. After a $100 receipt it should show $30 still due. Pricing shows the proposed plans, and the FAQ explains access and privacy.
+4. Open [the old homepage shortcut](https://settleroo.netlify.app/classic). Check it returns to the new page. On a phone use the menu for navigation.
+
+### Verify access to your existing records
 
 1. Select **Existing dashboard** from the homepage. Sign in there with the method you normally use. The beta and dashboard have separate browser sessions.
-2. Check your familiar properties and bills are present. Leave them unchanged. Return to [the homepage](https://settleroo.netlify.app/). It should say **Private beta**.
+2. Check your familiar properties and bills are present. Leave them unchanged. Return to [the homepage](https://settleroo.netlify.app/). The signed-out homepage should show the example calculator. If already signed in to the beta, your workspace may open instead.
 3. If you see the older dashboard when you were expecting the beta, check the address. The original dashboard is at [/dashboard](https://settleroo.netlify.app/dashboard). The new beta starts at [/](https://settleroo.netlify.app/).
 
 ## 2 · Run the guided demo without signing in
@@ -22,7 +29,7 @@ Use fictional names, sample bills and the example PayID. Do not pay, forward rea
 
 ## 3 · Test a saved workspace with a real login
 
-1. Open [the live homepage](https://settleroo.netlify.app/) in your usual browser. Use **Continue with Google** if that is your usual method, or use an existing email and password. **Create account** creates a login in the same directory as the original app. If a confirmation is required, open the email link in the same browser.
+1. Open [the live homepage](https://settleroo.netlify.app/) in your usual browser. Choose **Sign in** on the homepage. Use **Continue with Google** if that is your usual method, or use an existing email and password. **Create account** creates a login in the same directory as the original app. If a confirmation is required, open the email link in the same browser.
 2. The first time you reach **Activate your workspace**, paste the first code from the private invitation file and select **Activate workspace**. Keep the second code for a separate manager test. The codes expire on 5 January 2027 at 2.22 pm Melbourne time. Never enter them on an older preview domain.
 3. Name the workspace “Test homes”, accept the fictional-data conditions and choose **Create free workspace**. A new beta workspace starts empty. This does not import or erase live properties.
 4. Select **Add first home → Use Bay House, Alex and Sam**. Keep the example move dates, names and PayID. Enter 5 for **Days before supplier payment**. Choose **Save home**. **Edit household** lets you change the display name, residents, PayID and lead time.

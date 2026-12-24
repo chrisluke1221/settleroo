@@ -53,16 +53,20 @@ const RequireOperator = ({ children }) => {
   );
 };
 
+// When the two apps share a domain, a client-side Home link must load the
+// public entry document. Rendering the old Home component here gives the
+// same address two different pages, even after signing out.
+function PublicHome() {
+  React.useLayoutEffect(() => {
+    window.location.replace(window.location.href);
+  }, []);
+  return null;
+}
+
 function AppRoutes() {
   return (
     <Routes>
-      {/* The marketing page is reachable by anyone, logged in or not — Home
-          itself already swaps its CTA to "Go to Dashboard" when authenticated.
-          Signing in redirects straight to /dashboard (see AuthContext's
-          redirectTo), so this only affects a logged-in user who navigates
-          back to "/" on purpose (footer link, bookmark) — they should see
-          the site, not get bounced. */}
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={process.env.REACT_APP_SETTLEROO_COMBINED === 'yes' ? <PublicHome /> : <Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/pricing" element={<Pricing />} />
       <Route path="/privacy" element={<Privacy />} />

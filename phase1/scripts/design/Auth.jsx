@@ -1,5 +1,7 @@
 import React,{useState,useEffect} from 'react'
 import {createClient} from '@supabase/supabase-js'
+import {useLocation,Navigate} from 'react-router-dom'
+import Landing from './Landing'
 import {Layers,ShieldCheck} from 'lucide-react'
 
 const client=createClient(process.env.REACT_APP_SUPABASE_URL,process.env.REACT_APP_SUPABASE_ANON_KEY,{
@@ -90,6 +92,7 @@ function Login({recover,finish}){
   </div>
 }
 export function Auth({children}){
+  const {pathname}=useLocation()
   const [user,setUser]=useState(undefined),[recover,setRecover]=useState(sessionStorage.getItem('phase1-recover')==='yes')
   const [invalid,flag]=useState(/(?:[?#&])error(?:_code)?=/.test(location.search+location.hash))
   useEffect(()=>{
@@ -107,6 +110,8 @@ export function Auth({children}){
   },[])
   if(user===undefined)return <div className="beta"><main className="wrap">Checking your session…</main></div>
   if(invalid)return <div className="beta"><main className="wrap"><p className="warning">That sign-in link could not be verified. Open a fresh link in the same browser that requested it.</p><a className="quiet" href="/">Return to sign in</a></main></div>
+  if(!recover && (['/how-it-works','/faq','/plans'].includes(pathname)||(!user&&pathname==='/')))return <Landing section={pathname.slice(1)} signedIn={!!user}/>
+  if(user&&!recover&&pathname==='/signin')return <Navigate to="/" replace/>
   if(!user||recover)return <Login recover={recover} finish={()=>{setRecover(false);location.replace('/')}}/>
   return <React.Fragment key={user}>{children}</React.Fragment>
 }

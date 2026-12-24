@@ -1,7 +1,5 @@
-// The existing app uses Supabase implicit callbacks and marketing anchors.
+// The existing app uses Supabase implicit callbacks.
 // Keep those out of the beta PKCE session and hash router.
 if (/^#(?:access_token=|error=|error_description=)/.test(location.hash)) {
   location.replace('/dashboard' + location.hash)
-} else if (/^#(?:how-it-works|faq)$/.test(location.hash)) {
-  location.replace('/classic' + location.hash)
 } else {

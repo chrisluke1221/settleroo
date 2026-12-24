@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 const { fireEvent } = require('@testing-library/dom');
 const origin = 'https://test.invalid';
 const build = resolve(process.argv[2] || 'preview');
-const dom = new JSDOM(readFileSync(resolve(build,'index.html'),'utf8'), { url:origin+'/#/demo', runScripts:'outside-only' });
+const dom = new JSDOM(readFileSync(resolve(build,'index.html'),'utf8'), { url:origin+'/', runScripts:'outside-only' });
 const w = dom.window;
 const doc = w.document;
 w.scrollTo = () => {};
@@ -54,6 +54,29 @@ async function run(){
     terminate(){}
   }
   const change=(field,val)=>fireEvent.change(field,{target:{value:val}})
+  await wait('h1','Split shared bills')
+  assert.ok(!find('label','Password'))
+  assert.ok(find('tfoot','130.00')&&find('tfoot','80.00'))
+  await click('30 days')
+  await wait('tfoot','105.00')
+  assert.equal(doc.querySelectorAll('tfoot td')[1].textContent,'$105.00')
+  for(let days=1;days<=30;days++){
+    change(doc.querySelector('input[type=range]'),String(days))
+    const amounts=[...doc.querySelectorAll('tfoot td')].map(n=>Math.round(Number(n.textContent.slice(1))*100))
+    assert.equal(amounts[0]+amounts[1],21000)
+  }
+  await click('Watch the tour')
+  await click('Pause')
+  await click('Track what’s still owed')
+  await wait('.lp-due','$30.00')
+  await click('Pricing')
+  await wait('.lp-plan','A$9.90')
+  w.location.hash='#faq'
+  await wait('summary','Where are my existing homes')
+  await click('Sign in')
+  await wait('label','Password')
+  await click('Try the demo')
+  console.log('PASS homepage, 30 occupancy splits, tour controls, pricing, sign-in and demo navigation')
   await wait('h1','One clear statement')
   await click('Try the three-home demo')
   await click('Check Linden Court')

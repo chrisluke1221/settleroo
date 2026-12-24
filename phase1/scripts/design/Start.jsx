@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import {Link} from 'react-router-dom'
-import {DollarSign,Building2,Clock,Flame,ShieldCheck,Mail,RotateCcw,Zap,Wifi,Inbox} from 'lucide-react'
+import {Layers,Building2,Clock,Flame,ShieldCheck,Mail,RotateCcw,Zap,Wifi,Inbox} from 'lucide-react'
 import {Action} from '../../src/components/Controls'
 import Money from '../../src/components/Money'
 import {displayDate as date} from '../../src/lib/portfolio'
@@ -25,9 +25,9 @@ export function Frame({children,stage=-1,labels=steps,restart,screen,setup=false
   },[screen])
   return <div className="onboard">
     <header><div className="ob-head">
-      <Link to="/demo" className="ob-logo" onClick={setup?undefined:restart}><span><DollarSign size={23}/></span>Settleroo</Link>
+      <Link to="/" className="ob-logo"><span><Layers size={23}/></span>Settleroo</Link>
       <div className="tools">{stage>=0&&<button className="ob-text" onClick={restart}><RotateCcw size={15}/> Restart</button>}
-        <Link className="ob-text" to="/">Dashboard</Link></div>
+        <Link className="ob-text" to="/signin">My workspace</Link></div>
     </div></header>
     <main className="ob-main">
       {stage>=0&&<div className="ob-progress">
@@ -195,7 +195,7 @@ function Tour({restart}){
         <p className="ob-sub">Time in this demo · {Math.floor(result.seconds/60)} min {result.seconds%60} sec. This result stays on screen only.</p>
       </div>
       <div className="ob-after stack"><h2>Try a home of your own</h2><p>Use a fictional household and a redacted bill. You choose whether to save the result in the private test workspace.</p>
-        <div className="tools"><Link className="ui-action btn-primary" to="/">Open my workspace</Link><Action onClick={restart}>Run again</Action></div>
+        <div className="tools"><Link className="ui-action btn-primary" to="/signin">Open my workspace</Link><Action onClick={restart}>Run again</Action></div>
       </div>
     </div>}
   </Frame>
