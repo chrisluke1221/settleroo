@@ -196,3 +196,11 @@ Append-only, no UPDATE/DELETE. `id`, `bill_id` (→ `bills`), `event_type`
 - `check_entitlement(p_key text) returns jsonb` — the single entitlement-check
   RPC, reads `auth.uid()` itself (no account_id param) — every create action
   routes through it, per `CLAUDE.md`'s guardrails.
+
+## 2026-12-22 · Isolated Settleroo preview
+Applied 20261222090000_phase1_workspace.sql to the linked project. The new schema settleroo_phase1 is private. RLS is enabled, with no direct anon or authenticated table grants. Existing app tables are unchanged.
+
+- settings holds a singleton boolean primary key and the active draft's SHA-256 bridge_hash.
+- invitations holds a single-use SHA-256 digest primary key and expires_at (14 days by default).
+- workspaces holds owner_id (primary key referencing auth.users with delete cascade), revision, snapshot and previous_snapshot (JSONB), updated_at and revoked. A unique expression index covers the internal snapshot key.
+- public.settleroo_beta_store(text,integer,jsonb,text,text) is a security-definer RPC with an empty search path. It requires an authenticated user and a server-only header. It supports enrol, load and revision-checked save. Owner access uses auth.uid(). The resident route authorises each statement separately in the function using a private link and the authenticated claimant.

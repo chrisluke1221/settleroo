@@ -1,0 +1,67 @@
+.beta{--ink:#132e29;--green:#08675c;--line:#dce5e2;--soft:#e2f4ee;color:var(--ink);background:#f7f9f8;min-height:100vh;line-height:1.55;overflow-wrap:anywhere}
+.beta .wrap{max-width:1160px;width:92%;margin:auto}
+.beta header{border-bottom:1px solid var(--line);background:white}
+.beta header .wrap{min-height:78px;padding:14px 0}
+.beta .brand,.beta footer,.beta h2,.beta .quiet,.beta .ui-action{display:inline-flex;align-items:center;gap:9px}
+.beta .brand{font-size:1.48rem;font-weight:750;letter-spacing:-.055em}
+.beta .brand span,.beta .spot,.beta .avatar{display:grid;place-items:center;background:var(--soft);border-radius:13px;color:var(--green);width:42px;height:42px}
+.beta .brand span{background:var(--green);color:white;width:36px;height:36px;border-radius:10px}
+.beta em{font-size:.8rem;letter-spacing:.01em;color:var(--green);font-style:normal;border-radius:6px;background:var(--soft);padding:2px 8px}
+.beta .avatar{border-radius:50%;font-weight:bold}
+.beta main{padding:clamp(24px,4vw,54px) 0;min-height:70vh}
+.beta footer.wrap{display:flex;color:#506660;padding:0 0 30px;font-size:.88rem}
+.beta h1{font-weight:700;letter-spacing:-.047em;font-size:clamp(1.9rem,4vw,2.7rem);line-height:1.15}
+.beta h2{font-weight:670;letter-spacing:-.025em;font-size:1.32rem;line-height:1.25}
+.beta .lead{font-size:1.13rem;color:#49635c;line-height:1.62;max-width:50ch}
+.beta .eyebrow{font-size:.9rem;font-weight:650;color:var(--green)}
+.beta .column{display:flex;flex-direction:column;gap:20px}
+.beta .cols,.beta .welcome,.beta .pair{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:24px;align-items:start}
+.beta .welcome{max-width:1020px;margin:14px auto;grid-template-columns:1.06fr 1fr;align-items:center;gap:8%}
+.beta .welcome h1{font-size:clamp(2.4rem,4vw,3.45rem);line-height:1.06;letter-spacing:-.054em}
+.beta .even,.beta .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.beta .pair{gap:14px}
+.beta .intro{max-width:700px;margin:0 auto}
+.beta .panel,.beta .feature{border:1px solid var(--line);padding:clamp(18px,2.5vw,30px);border-radius:18px;background:white;box-shadow:0 2px 4px #092e2604}
+.beta .feature{padding:20px 26px;margin-top:8px;border-top:4px solid #168578}
+.beta .start{padding:clamp(22px,3.1vw,38px);box-shadow:0 15px 40px -20px #103b3521;gap:22px}
+.beta .start h2{font-size:1.58rem}
+.beta .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;background:#0d514b;color:white;border-radius:16px;padding:26px}
+.beta .metrics small{color:#c7e8e3}
+.beta strong{font-size:1.45rem;line-height:1.4;letter-spacing:-.03em;font-weight:670;font-variant-numeric:tabular-nums}
+.beta .metrics strong{font-size:clamp(1.35rem,3vw,2rem)}
+.beta small,.beta .muteb{display:block;font-size:.91rem;line-height:1.5;color:#536762;font-weight:400}
+.beta small{margin-top:2px}
+.beta .quiet,.beta .danger{font-size:.94rem;color:var(--green);font-weight:630;min-height:36px;text-align:left}
+.beta .danger{color:#a43727}
+.beta .quiet:hover,.beta .danger:hover{text-decoration:underline;text-underline-offset:4px}
+.beta nav .quiet{padding:4px 12px;border-radius:8px}
+.beta nav [aria-current=page]{background:var(--soft)}
+.beta .line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;text-align:left;padding:12px 0}
+.beta .line .right{text-align:right;max-width:17ch}
+.beta .line b{font-weight:635}
+.beta .electricity{background:#fff2d6;color:#9b5a05}
+.beta .gas{background:#ffe6da;color:#ab4214}
+.beta .internet{background:#eee7ff;color:#6651a2}
+.beta .water{background:#e2f1ff;color:#236494}
+.beta .total,.beta .blockline{border-top:1px solid var(--line);padding-top:14px}
+.beta .pick{border-radius:12px;border:1px solid var(--line);padding:14px}
+.beta .pick:hover,.beta .pick[aria-pressed=true]{background:#ebf9f5;border-color:#178173}
+.beta .ui-action{justify-content:center;min-height:46px;padding:10px 18px;font-size:.96rem;font-weight:625;border-radius:10px}
+.beta .btn-primary{background:var(--green);color:#fff}
+.beta .btn-primary:hover{background:#034942}
+.beta .btn-secondary{background:#fff;color:var(--green);border:1px solid #a3bcb6}
+.beta button:disabled{opacity:.48;cursor:default}
+.beta :focus-visible{outline:3px solid #209882;outline-offset:3px}
+.beta label,.beta legend{display:block;font-size:.94rem;font-weight:620}
+.beta .check{display:flex;align-items:flex-start;font-weight:475;gap:11px}
+.beta .check input{width:18px;height:18px;accent-color:var(--green);margin-top:3px;flex-shrink:0}
+.beta .input-field{font-weight:430;font-size:1rem;background:white;border-color:#93aaa4;min-height:45px;margin-top:6px;width:100%;max-width:100%;min-width:0}
+.beta select.input-field{appearance:none;padding-right:35px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1L7 7L13 1' stroke='%2309675c' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center}
+.beta .notice,.beta .warning{background:#e3f5ee;color:#104f46;padding:17px 19px;border-radius:12px}
+.beta .notice .quiet{display:flex}
+.beta .warning{background:#fff0dd;color:#89360d;margin-bottom:18px}
+.beta summary{font-size:.92rem;padding:6px 0;color:var(--green)}
+.beta .saving{position:fixed;right:20px;bottom:20px;background:#163e36;color:white;padding:8px 18px;border-radius:20px}
+.beta fieldset,.beta .column>*,.beta .cols>*,.beta .pair>*{min-width:0}
+@media(max-width:800px){.beta .cols,.beta .welcome{grid-template-columns:minmax(0,1fr);gap:20px}.beta .welcome .feature{display:none}.beta .welcome{margin:0}.beta .metrics{padding:14px;gap:12px}.beta header .wrap{gap:5px}.beta nav{gap:2px}.beta .panel{gap:16px}.beta .line{gap:9px}.beta .line .right{max-width:12ch}.beta .pick{padding:10px}.beta .tools{max-width:100%}}
+@media(max-width:530px){.beta .pair{grid-template-columns:1fr}.beta .metrics{grid-template-columns:1fr}.beta .metrics>div{display:flex;justify-content:space-between;align-items:center}.beta .metrics strong{font-size:1.2rem}.beta .spot,.beta .avatar{width:33px;height:33px;border-radius:10px}.beta nav .quiet{padding:5px 8px}.beta .line{font-size:.92rem}.beta .line small{font-size:.86rem}.beta .start{gap:17px}.beta .lead{font-size:1rem}}
