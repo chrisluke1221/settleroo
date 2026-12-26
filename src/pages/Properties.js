@@ -2,16 +2,13 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Plus, Home, MapPin, Users, Trash2, AlertCircle } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
 import { useProperties } from '../contexts/PropertyContext';
 import ConfirmModal from '../components/ConfirmModal';
 
 const Properties = () => {
-  const { user } = useAuth();
-  const { properties, tenants, loading, error: loadError, refresh, createProperty, deleteProperty, loadSampleProperty } = useProperties();
+  const { properties, tenants, loading, error: loadError, refresh, createProperty, deleteProperty } = useProperties();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [loadingSample, setLoadingSample] = useState(false);
 
   // Dashboard's empty-state CTA links here with ?new=1 so "Add a property"
   // opens the form directly instead of landing on an empty list that still
@@ -24,14 +21,14 @@ const Properties = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.address.trim()) {
-      setError('Name and address are required');
+    if (!formData.address.trim()) {
+      setError('Enter the property address.');
       return;
     }
     setIsSubmitting(true);
     setError('');
     try {
-      const property = await createProperty(formData);
+      const property = await createProperty({ ...formData, address: formData.address.trim(), name: formData.name.trim() || formData.address.trim() });
       setFormData({ name: '', address: '', description: '' });
       setShowForm(false);
       navigate(`/properties/${property.id}`);
@@ -61,18 +58,6 @@ const Properties = () => {
 
   const propertyToDelete = properties.find((p) => p.id === confirmDeleteId);
 
-  const handleLoadSample = async () => {
-    setLoadingSample(true);
-    try {
-      const property = await loadSampleProperty();
-      navigate(`/properties/${property.id}`);
-    } catch (err) {
-      console.error('Failed to load sample property:', err);
-    } finally {
-      setLoadingSample(false);
-    }
-  };
-
   const tenantCountFor = (propertyId) => tenants.filter((t) => t.property_id === propertyId).length;
 
   return (
@@ -85,14 +70,14 @@ const Properties = () => {
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirmDeleteId(null)}
       />
-      <div className="flex items-center justify-between mb-8">
+      <div className="live-title">
         <div>
-          <h1 className="text-3xl font-bold text-secondary-900">Your Properties</h1>
-          <p className="text-secondary-600 mt-1">{user?.email}</p>
+          <p className="kicker">Portfolio</p><h1>Properties</h1>
+          <p className="text-secondary-600 mt-1">Select a property to manage tenants, rent and utilities.</p>
         </div>
         <button onClick={() => setShowForm((s) => !s)} className="btn-primary flex items-center space-x-2">
           <Plus className="w-4 h-4" />
-          <span>Add Property</span>
+          <span>{showForm ? "Close form" : "Add property"}</span>
         </button>
       </div>
 
@@ -105,32 +90,32 @@ const Properties = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-secondary-900 mb-2">Property Name</label>
+                <label className="block text-sm font-medium text-secondary-900 mb-2" htmlFor="property-name">Short name (optional)</label>
                 <input
                   type="text"
                   className="input-field"
-                  value={formData.name}
+                  id="property-name" value={formData.name}
                   onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="e.g. 242 Property"
+                  placeholder="Defaults to the address"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-secondary-900 mb-2">Address</label>
+                <label className="block text-sm font-medium text-secondary-900 mb-2" htmlFor="address">Property address</label>
                 <input
                   type="text"
                   className="input-field"
-                  value={formData.address}
+                  id="address" required value={formData.address}
                   onChange={(e) => setFormData((p) => ({ ...p, address: e.target.value }))}
                   placeholder="e.g. 242 Warrigal Road"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-secondary-900 mb-2">Description (optional)</label>
+              <label className="block text-sm font-medium text-secondary-900 mb-2" htmlFor="description">Description (optional)</label>
               <input
                 type="text"
                 className="input-field"
-                maxLength={500}
+                id="description" maxLength={500}
                 value={formData.description}
                 onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))}
               />
@@ -162,9 +147,7 @@ const Properties = () => {
         <div className="card text-center py-16">
           <Home className="w-12 h-12 text-secondary-300 mx-auto mb-4" />
           <p className="text-secondary-600 mb-4">No properties yet. Add your first one to get started.</p>
-          <button onClick={handleLoadSample} disabled={loadingSample} className="btn-secondary inline-flex disabled:opacity-50">
-            {loadingSample ? 'Loading...' : 'Or see it with sample data'}
-          </button>
+          <a href="/#/demo" className="btn-secondary inline-flex">Try the demo with fictional data</a>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -172,10 +155,10 @@ const Properties = () => {
             <Link
               key={property.id}
               to={`/properties/${property.id}`}
-              className="card hover:shadow-lg transition-shadow duration-300 relative group"
+              className="min-w-0 card hover:shadow-lg transition-shadow duration-300 relative group"
             >
               <button
-                onClick={(e) => handleDeleteClick(e, property.id)}
+                aria-label={`Delete ${property.name}`} onClick={(e) => handleDeleteClick(e, property.id)}
                 className="absolute top-4 right-4 text-secondary-300 hover:text-danger-600 opacity-0 group-hover:opacity-100 transition-opacity"
               >
                 <Trash2 className="w-4 h-4" />

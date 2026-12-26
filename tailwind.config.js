@@ -8,29 +8,29 @@ module.exports = {
       colors: {
         // Deep teal accent — replaces the stock blue, money-adjacent without being bank-boring.
         primary: {
-          50: '#f0fdfa',
-          100: '#ccfbf1',
+          50: '#eef9f6',
+          100: '#e2f4ee',
           200: '#99f6e4',
           300: '#5eead4',
           400: '#2dd4bf',
           500: '#14b8a6',
-          600: '#0d9488',
-          700: '#0f766e',
+          600: '#08675c',
+          700: '#07574d',
           800: '#115e59',
           900: '#134e4a',
         },
-        // Warm neutral base — replaces the stock slate.
+        // Shared ink and surface colours.
         secondary: {
-          50: '#fafaf9',
-          100: '#f5f5f4',
-          200: '#e7e5e4',
-          300: '#d6d3d1',
-          400: '#a8a29e',
-          500: '#78716c',
-          600: '#57534e',
-          700: '#44403c',
-          800: '#292524',
-          900: '#1c1917',
+          50: '#f7f9f8',
+          100: '#eff4f2',
+          200: '#dce5e2',
+          300: '#abbfb9',
+          400: '#637a74',
+          500: '#506660',
+          600: '#435d56',
+          700: '#314f48',
+          800: '#1d403a',
+          900: '#132e29',
         },
         // Semantic colors — reserved exclusively for payment states, never used decoratively.
         success: {
@@ -53,7 +53,7 @@ module.exports = {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['DM', 'system-ui', 'sans-serif'],
       },
     },
   },

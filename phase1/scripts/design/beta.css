@@ -98,3 +98,6 @@
  .beta header nav.tools{order:3;width:100%;display:flex;gap:4px;border-top:1px solid var(--line);padding-top:8px}
  .beta header nav .quiet{padding:3px 6px;font-size:.87rem}
 }
+
+.beta,.onboard{font-family:DM,Arial,sans-serif}
+.beta .founder-tabs{margin-bottom:3px}

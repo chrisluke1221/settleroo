@@ -16,7 +16,7 @@ import OwedBreakdown from '../components/OwedBreakdown';
 import StatusBadge from '../components/StatusBadge';
 import SplitActions from '../components/SplitActions';
 import BillActivityTimeline from '../components/BillActivityTimeline';
-import { effectiveStatus, isOutstanding } from '../lib/paymentStatus';
+import { effectiveStatus, isOutstanding, remainingCents } from '../lib/paymentStatus';
 import { amountForFrequency } from '../lib/rentCalc';
 import { todayLocal, financialYearFor } from '../lib/dates';
 import ConfirmModal from '../components/ConfirmModal';
@@ -205,7 +205,7 @@ const TenantDetail = () => {
   // Total outstanding across all bill types.
   const totalOwedCents = billSplits
     .filter((s) => s.tenant_id === tenantId && isOutstanding(s))
-    .reduce((sum, s) => sum + Math.round(Number(s.owed_amount) * 100), 0);
+    .reduce((sum, s) => sum + remainingCents(s), 0);
 
   // Splits for this tenant, joined with their bills.
   const tenantSplits = billSplits

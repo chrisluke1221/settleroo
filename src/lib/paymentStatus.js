@@ -47,3 +47,21 @@ export const effectiveStatus = (split, bill) => {
 // Every "what's outstanding" aggregate (dashboard totals, tenant balances,
 // the work queue) must filter through this, not just status !== 'paid'.
 export const isOutstanding = (split) => split.status !== 'paid' && !split.carried_forward_into_split_id;
+
+// Read-only presentation. Keep original charges for receipts and payment actions.
+const cents = dollars => Math.round(Number(dollars || 0) * 100);
+export const remainingCents = split => isOutstanding(split)
+  ? Math.max(0, cents(split.owed_amount) - cents(split.amount_paid))
+  : 0;
+
+// Match the operator check using only records already visible to this landlord.
+// Prior balances belong to earlier bills. Payments do not change allocations.
+export function allocationWarnings(bills, splits) {
+  const totals = new Map();
+  for (const split of splits) {
+    const base = cents(split.owed_amount) - cents(split.carried_over_amount);
+    totals.set(split.bill_id, (totals.get(split.bill_id) || 0) + base);
+  }
+  return bills.filter(b => b.status !== 'draft' && (totals.get(b.id) || 0) !== cents(b.total_amount))
+    .map(bill => ({ bill, allocated: totals.get(bill.id) || 0, missing: !totals.has(bill.id) }));
+}

@@ -1,5 +1,5 @@
 import {FeedbackProvider,FeedbackNav,Prompt,ContactChoice,Founder,useFeedback} from './Feedback'
-import {Auth,authenticated,signOut,ExistingDashboard} from './Auth'
+import {Auth,authenticated,signOut} from './Auth'
 import React,{useState as use,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {HashRouter,Link,useNavigate,useLocation} from 'react-router-dom'
@@ -56,7 +56,7 @@ function Coverage({home}){
 }
 function Enrol({run}){
   const [invite,set]=use('')
-  return <section className="intro column"><p className="eyebrow">Invitation required</p><h1>Activate your workspace</h1>
+  return <section className="intro column"><p className="eyebrow">Invitation required</p><h1>Activate your practice workspace</h1>
     <p>Enter your single-use invitation. You’ll only need it once for this login. A resident statement opens directly from its own link.</p>
     <Field label="Invitation code" autoComplete="off" value={invite} change={set}/>
     <div className="tools"><Primary disabled={!invite.trim()} onClick={()=>run({action:'enrol',invite})}>Activate workspace</Primary><Go to="/demo">Try the demo</Go></div>
@@ -78,9 +78,9 @@ function Join({run}){
       <p className="muteb">You’re signed in. You can return to this workspace with the same account.</p>
       <Field label="Workspace name" placeholder="My shared homes" maxLength={50} value={name} change={set}/>
       <Tick value={agree} change={check}>I’ll use fictional residents and redacted bills only. I understand this beta saves my reviewed entries and sends no email or money.</Tick>
-      <Primary disabled={!name.trim()||!agree} onClick={()=>run({action:'join',name,agree},()=>'/')}>Create free workspace</Primary>
+      <Primary disabled={!name.trim()||!agree} onClick={()=>run({action:'join',name,agree},()=>'/practice')}>Create free workspace</Primary>
       <small>Free during beta. After beta, our proposed plan covers up to {freeHomes} homes for free. For {freeHomes+1} or more, {monthly(freeHomes+1)}. No automatic subscription.</small>
-      <small>Next, add an empty home or start with two sample residents. Your original properties stay in the existing dashboard.</small>
+      <small>Next, add an empty home or start with two sample residents. Your live properties are unchanged.</small>
       <Link to="/demo" className="quiet">Try the three-home demo first</Link>
     </div>
   </section>
@@ -89,7 +89,7 @@ function Overview({state}){
   const homes=state.homes
   if(!homes.length)return <div className="intro column">
     <p className="eyebrow">{state.name} · Getting started</p><h1>Add your first home</h1>
-    <p className="lead">Practise with two residents and three bills, or build a fictional home from scratch. Your existing dashboard stays separate.</p>
+    <p className="lead">Practise with two residents and three bills, or build a fictional home from scratch. Changes here only affect Practice.</p>
     <div className="panel column">
       {[[Building2,'Set up the household','Choose how to handle expenses and add move-in dates.'],[Layers,'Bring your bills together','Add a sample month or read a redacted PDF or screenshot on your device.'],[Users,'Review each resident’s share','Open their statement, report a transfer and confirm a receipt.']].map(([I,name,body])=><div key={name} className="line"><span className="spot"><I size={21}/></span><div><b>{name}</b><small>{body}</small></div></div>)}
       <div className="tools"><Go primary to="/new">Add first home</Go><Link className="quiet" to="/demo">Explore the demo</Link></div>
@@ -148,7 +148,7 @@ function HomeForm({h,run,state}){
         })}
         <Action icon={Plus} onClick={()=>patch({people:[...form.people,person(today)]})}>Add resident</Action></section>:<p className="notice">{form.mode?'Only the household’s expenses will be saved.':'Choose how to handle expenses before continuing.'}</p>}
         {h?.mode==='expense'&&form.mode==='share'&&h.bills.length>0&&<section className="warning"><b>Check before converting</b>{h.bills.map(b=><p key={b.id}>{b.supplier} · {fmt(b)} · {money(cents(b.amount))}</p>)}<Tick value={convert} change={approve}>Include these expenses as drafts for review. No statements are created yet.</Tick></section>}
-        <div className="tools"><Primary disabled={!form.mode||(h?.mode==='expense'&&form.mode==='share'&&!!h.bills.length&&!convert)} onClick={()=>run({action:'home',home:h?.id,setup:!h,convert,value:form},r=>(form.mode==='share'&&!form.people.length?'/edit/':'/home/')+r.home)}>{form.mode==='share'&&!form.people.length?'Save and add residents':h&&!h.people.length&&form.mode==='share'?'Save residents':'Save home'}</Primary><Go to={h?'/home/'+h.id:'/'}>Cancel</Go></div>
+        <div className="tools"><Primary disabled={!form.mode||(h?.mode==='expense'&&form.mode==='share'&&!!h.bills.length&&!convert)} onClick={()=>run({action:'home',home:h?.id,setup:!h,convert,value:form},r=>(form.mode==='share'&&!form.people.length?'/edit/':'/home/')+r.home)}>{form.mode==='share'&&!form.people.length?'Save and add residents':h&&!h.people.length&&form.mode==='share'?'Save residents':'Save home'}</Primary><Go to={h?'/home/'+h.id:'/practice'}>Cancel</Go></div>
       </div>
     </div></div>
 }
@@ -157,7 +157,7 @@ function Property({h,run}){
   const [remove,setRemove]=use('')
   const expected=upcoming(h)
   if(share&&!h.people.length)return <section className="panel column"><h1>{h.name}</h1><p>Your home is saved. Add the people who share expenses to continue.</p><Go primary to={'/edit/'+h.id}>Add residents</Go></section>
-  return <div className="column"><Link className="quiet" to="/">All homes</Link>
+  return <div className="column"><Link className="quiet" to="/practice">All homes</Link>
     <div className="spread"><div><h1>{h.name}</h1><p className="muteb">{h.address}</p></div><Go to={'/edit/'+h.id}>Edit household</Go></div>
     {share&&<div className="metrics"><div><small>Outstanding</small><strong>{money(balance(h))}</strong></div><div><small>Current drafts</small><strong>{money(sum(bills))}</strong></div><div><small>Residents on file</small><strong>{h.people.length}</strong></div></div>}
     {(bills.length>0||!h.bills.length)&&<Coverage home={h}/>}
@@ -322,7 +322,7 @@ function Account({state,run}){
         <Action icon={Download} onClick={download}>Export workspace</Action>
         <details><summary>Delete beta workspace</summary><p>Removes the saved homes, statements, activity, feedback, interview permission and access links for this account. This cannot be undone. Export first.</p>
           <Field label="Type DELETE to confirm" value={erase} change={set}/>
-          <button className="danger" disabled={erase!=='DELETE'} onClick={()=>run({action:'erase',confirm:erase},()=>'/')}>Delete my workspace</button></details>
+          <button className="danger" disabled={erase!=='DELETE'} onClick={()=>run({action:'erase',confirm:erase},()=>'/practice')}>Delete my workspace</button></details>
           <small>Deleting the beta workspace leaves your shared Settleroo login and live records intact.</small>
         </section></aside>
     </div>
@@ -343,7 +343,7 @@ function Portal({token}){
     {busy?<p>Checking access…</p>:data?.claim?<section className="panel column"><h2>Open with this account?</h2><p>This test link will be assigned to the account you’re signed in with. Only accept it if this is your statement or you’re testing the resident journey yourself.</p><Primary onClick={()=>read('claim')}>Accept and view statement</Primary></section>:s?<><Sheet s={s}/>
       {remaining(s)>0&&!s.reported&&<Primary onClick={()=>read('report')}>Report test transfer</Primary>}
       <Action icon={RefreshCw} onClick={()=>read('read')}>Refresh statement</Action></>:<Action onClick={()=>read('read')}>Retry</Action>}
-    <Link className="quiet" to="/">Return to my workspace</Link></div>
+    <Link className="quiet" to="/practice">Return to my workspace</Link></div>
 }
 function Workspace({page,keyId,search}){
   const [data,update]=use(null),[error,fail]=use(''),[busy,set]=use(false),lock=useRef(false)
@@ -376,7 +376,7 @@ function Workspace({page,keyId,search}){
     if(h&&['bill','sample'].includes(page))return <Bill {...{h,run}} samples={page==='sample'} query={new URLSearchParams(search)}/>
     if(h&&page==='review')return <Review {...{h,run}}/>
     if(h&&page==='statement')return <StatementPage {...{h,run}} s={h.statements.find(s=>s.ref===keyId)}/>
-    return <Go to="/">Return to homes</Go>
+    return <Go to="/practice">Return to homes</Go>
   }
   return <>{error&&<div className="warning spread" role="alert">{error}<Action onClick={()=>location.reload()}>Refresh</Action></div>}
     <Guide state={state} h={h} page={page}/>
@@ -385,17 +385,24 @@ function Workspace({page,keyId,search}){
 }
 function SignedIn(){
   const {pathname,search}=useLocation()
-  const [,page,keyId]=pathname.split('/')
+  const [,route,keyId]=pathname.split('/')
+  const page=route==='practice'?'':route
   const portal=page==='resident'
+  const combined=process.env.SETTLEROO_COMBINED==='yes'
   useEffect(()=>{window.scrollTo(0,0)},[pathname,search])
 
   const stage=({new:'home',edit:'residents',bill:'bill',sample:'bill',home:'home',review:'review',statement:'statement',account:'account'})[page]||'overview'
   const frame=<div className="beta">
-    <header><div className="wrap spread"><Link to="/" className="brand"><span><Layers size={22}/></span>Settleroo <em>Beta</em></Link>
-      {!portal&&<nav className="tools">{[['','Homes'],['demo','Demo'],['account','Account']].map(([p,t])=><Link key={p} className="quiet" aria-current={page===p?'page':undefined} to={'/'+p}>{t}</Link>)}<FeedbackNav/><ExistingDashboard/></nav>}<button className="quiet" onClick={signOut}>Sign out of beta</button></div>
+    <header><div className="wrap spread"><a href={combined?"/dashboard":"#/practice"} className="brand"><span><Layers size={22}/></span>Settleroo {!portal&&page!=='founder'&&<em>Practice</em>}</a>
+      {!portal&&<nav className="tools">
+        {combined&&<><a className="quiet" href="/dashboard">Dashboard</a><a className="quiet" href="/properties">Properties</a></>}
+        <Link className="quiet" aria-current={!page?'page':undefined} to="/practice">Practice homes</Link>
+        <Link className="quiet" to="/account">Practice Account</Link>
+        <FeedbackNav/>
+      </nav>}<button className="quiet" onClick={signOut}>Sign out</button></div>
     </header>
     <main className="wrap">{portal?keyId?<Portal token={keyId} key={keyId}/>:<p>Check the link with your manager.</p>:page==='founder'?<Founder/>:<Workspace {...{page,keyId,search}}/>}</main>
-    <footer className="wrap"><ShieldCheck size={17}/> Private beta · Fictional data only · No tenant emails or payments</footer>
+    <footer className="wrap"><ShieldCheck size={17}/> {page==='founder'?'Private research · Only contact current volunteers':'Practice · Fictional data only · No tenant emails or payments'}</footer>
   </div>
   return portal?frame:<FeedbackProvider stage={stage}>{frame}</FeedbackProvider>
 }

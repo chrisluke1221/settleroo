@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { AlertCircle, CalendarClock, CreditCard, ExternalLink, Inbox, Loader2, Wallet, Bell } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useProperties } from '../contexts/PropertyContext';
-import { effectiveStatus, isOutstanding } from '../lib/paymentStatus';
+import { effectiveStatus, isOutstanding, remainingCents, allocationWarnings } from '../lib/paymentStatus';
 import { todayLocal } from '../lib/dates';
 import Money from '../components/Money';
 import OwedBreakdown from '../components/OwedBreakdown';
@@ -27,7 +27,6 @@ const Dashboard = () => {
     setNotifyOverdue,
     setNotifyRent,
     setArrearsAutopilot,
-    loadSampleProperty,
     setBillSplitStatus,
     recordPartialPayment,
     sendBillEmail,
@@ -40,8 +39,6 @@ const Dashboard = () => {
   const [savingNotify, setSavingNotify] = useState(false);
   const [savingRentNotify, setSavingRentNotify] = useState(false);
   const [savingAutopilot, setSavingAutopilot] = useState(false);
-  const [loadingSample, setLoadingSample] = useState(false);
-  const [sampleError, setSampleError] = useState('');
   const [sendingSplitId, setSendingSplitId] = useState(null);
   const [actionError, setActionError] = useState('');
   const [filterPropertyId, setFilterPropertyId] = useState('all');
@@ -51,7 +48,6 @@ const Dashboard = () => {
   // rows one Mark Paid click at a time was the exact friction Chris flagged.
   const [selectedSplitIds, setSelectedSplitIds] = useState([]);
   const [bulkMarking, setBulkMarking] = useState(false);
-  const navigate = useNavigate();
 
   // CHR-34 Phase C: load subscription state to show 'Manage billing' for
   // Stripe-managed Pro accounts. Loaded here (not in PropertyContext) because
@@ -133,20 +129,6 @@ const Dashboard = () => {
     }
   };
 
-  const handleLoadSample = async () => {
-    setLoadingSample(true);
-    setSampleError('');
-    try {
-      const property = await loadSampleProperty();
-      navigate(`/properties/${property.id}`);
-    } catch (err) {
-      console.error('Failed to load sample property:', err);
-      setSampleError(err.message || 'Failed to load sample property');
-    } finally {
-      setLoadingSample(false);
-    }
-  };
-
   const handleRevokeLink = async (split) => {
     if (!window.confirm(`Revoke ${split.tenant_name}'s current bill link? The old link will stop working immediately.`)) return false;
     await revokeSplitToken(split.id);
@@ -202,6 +184,7 @@ const Dashboard = () => {
 
   const propertyById = (propertyId) => properties.find((p) => p.id === propertyId);
 
+  const warnings = allocationWarnings(bills, billSplits);
   const outstandingSplits = billSplits.filter(isOutstanding);
   const today = todayLocal();
 
@@ -242,7 +225,7 @@ const Dashboard = () => {
     .filter((row) => row.bill);
 
   const totalOutstandingCents = outstandingWithBill.reduce(
-    (sum, { split }) => sum + Math.round(Number(split.owed_amount) * 100),
+    (sum, { split }) => sum + remainingCents(split),
     0
   );
   const overdueCount = outstandingWithBill.filter(({ bill }) => bill.due_date && bill.due_date < today).length;
@@ -285,7 +268,7 @@ const Dashboard = () => {
   const balanceByTenant = new Map();
   filteredWithBill.forEach(({ split, bill }) => {
     const key = split.tenant_id;
-    const cents = Math.round(Number(split.owed_amount) * 100);
+    const cents = remainingCents(split);
     const daysOverdue = bill.due_date && bill.due_date < today
       ? Math.round((new Date(today) - new Date(bill.due_date)) / 86400000)
       : 0;
@@ -320,7 +303,7 @@ const Dashboard = () => {
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <p className="text-secondary-600">Loading your work queue...</p>
+        <p className="text-secondary-600">Loading your portfolio…</p>
       </div>
     );
   }
@@ -341,52 +324,38 @@ const Dashboard = () => {
 
   if (properties.length === 0) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/* Empty state: show the product walkthrough so new landlords know
-            exactly what to expect before they add their first property.
-            Reduces time-to-first-value by setting clear expectations. */}
-        <div className="text-center mb-8">
-          <Inbox className="w-12 h-12 text-secondary-300 mx-auto mb-4" />
-          <h1 className="text-xl font-semibold text-secondary-900 mb-2">Add your first property to get started</h1>
-          <p className="text-secondary-600 mb-6">Once you add a property and tenants, bills you issue will show up here.</p>
-          <div className="flex items-center justify-center space-x-3">
-            <Link to="/properties?new=1" className="btn-primary inline-flex">
-              Add a property
-            </Link>
-            <button onClick={handleLoadSample} disabled={loadingSample} className="btn-secondary inline-flex disabled:opacity-50">
-              {loadingSample ? 'Loading...' : 'See it with sample data'}
-            </button>
+      <div className="live-wrap">
+        <section className="live-start">
+          <div>
+            <p className="kicker">Getting started · Step 1 of 3</p>
+            <h1>Set up your first property</h1>
+            <p>Start with the address. Add the people who live there, then see how much each person owes.</p>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/properties?new=1" className="btn-primary">Add a property</Link>
+              <a href="/#/demo" className="btn-secondary">Try the demo</a>
+            </div>
+            <small>The demo uses fictional data. Nothing is sent or saved to your properties.</small>
           </div>
-          {sampleError && <p className="text-danger-600 text-sm mt-3">{sampleError}</p>}
-        </div>
-
-        {/* Product walkthrough — shows new landlords the full workflow
-            before they commit to adding their first property */}
-        <div className="card p-6">
-          <p className="text-sm font-semibold text-secondary-500 uppercase tracking-wide mb-3 text-center">See how it works</p>
-          <div
-            className="relative w-full overflow-hidden rounded-lg"
-            style={{ paddingBottom: '56.25%' }}
-          >
-            <iframe
-              className="absolute inset-0 w-full h-full"
-              src="https://www.youtube-nocookie.com/embed/ZndZOKyCQws?rel=0&modestbranding=1"
-              title="Settleroo product walkthrough"
-              allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          </div>
-        </div>
+          <ol className="card">
+            <li><strong>1</strong><div><b>Property</b><p>Enter an address and an optional short name.</p></div></li>
+            <li><strong>2</strong><div><b>Tenants</b><p>Add rooms, move-in dates and occupancy.</p></div></li>
+            <li><strong>3</strong><div><b>First bill</b><p>Check the period, current charges and each share.</p></div></li>
+          </ol>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div className="live-wrap">
       <NameSetupBanner />
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
-        <h1 className="text-3xl font-bold text-secondary-900">Work queue</h1>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+      <div className="live-title">
+        <div><p className="kicker">Landlord dashboard</p><h1>Your portfolio</h1></div>
+        <Link to="/properties?new=1" className="btn-primary">+ Add property</Link>
+      </div>
+      <details className="live-settings">
+        <summary>Rent emails, reminders and billing</summary>
+        <div className="flex flex-wrap gap-4 py-3">
           <button
             onClick={handleToggleRentNotify}
             disabled={savingRentNotify}
@@ -432,9 +401,9 @@ const Dashboard = () => {
             </button>
           )}
         </div>
-      </div>
+      </details>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+      <div className="live-totals">
         <div className="card flex items-center space-x-3">
           <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
             <Wallet className="w-5 h-5 text-primary-600" />
@@ -472,6 +441,40 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
+      {warnings.length > 0 && (
+        <aside className="audit-note needs-review" aria-label="Bills to verify">
+          <b>Check these bills before collecting payment</b>
+          <p>Outstanding balances above use recorded shares. Compare each bill with your own payment history before making changes.</p>
+          <ul>{warnings.map(({bill, allocated, missing}) => (
+            <li key={bill.id} className="mt-2">
+              <Link className="underline font-semibold" to={`/properties/${bill.property_id}?tab=${bill.bill_type === 'rent' ? 'rent' : 'utilities'}`}>
+                {propertyById(bill.property_id)?.name} · {bill.bill_type} · {bill.billing_period_start} – {bill.billing_period_end}
+              </Link>
+              {' · '}<Money dollars={bill.total_amount} /> billed · {missing ? 'No shares recorded' : <><Money cents={allocated} /> allocated</>}
+            </li>
+          ))}</ul>
+        </aside>
+      )}
+      <section aria-label="Property shortcuts" className="portfolio">
+        <div className="live-title"><h2>Properties</h2><Link to="/properties">Manage all →</Link></div>
+        <div className="portfolio-grid">
+          {properties.slice(0, 3).map(property => {
+            const count = tenants.filter(t => t.property_id === property.id && t.status !== 'former').length;
+            const root = '/properties/' + property.id;
+            const hasBills = bills.some(b => b.property_id === property.id);
+            return <article key={property.id} className="card">
+              <Link to={root}><b>{property.name || property.address}</b></Link>
+              <p>{property.address}</p>
+              <div className="flex gap-4 flex-wrap">
+                <Link to={root}>{count ? count + (count === 1 ? ' tenant' : ' tenants') : 'Add tenants →'}</Link>
+                <Link to={root + '?tab=rent'}>Rent</Link>
+                <Link to={root + '?tab=utilities'}>{count && !hasBills ? 'Add first bill →' : 'Utilities'}</Link>
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>
+
 
       {allTenantBalances.length > 0 && (
         <div className="mb-8">
@@ -559,13 +562,13 @@ const Dashboard = () => {
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-secondary-500 uppercase tracking-wide">Needs attention</h2>
+      <div className="live-title">
+        <h2>Needs attention</h2>
         <div className="flex items-center space-x-2">
           <select
             className="input-field text-sm py-1.5"
-            value={filterPropertyId}
-            onChange={(e) => setFilterPropertyId(e.target.value)}
+            aria-label="Filter by property" value={filterPropertyId}
+            onChange={(e) => { setSelectedSplitIds([]); setFilterPropertyId(e.target.value); }}
           >
             <option value="all">All properties</option>
             {properties.map((p) => (
@@ -574,8 +577,8 @@ const Dashboard = () => {
           </select>
           <select
             className="input-field text-sm py-1.5"
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
+            aria-label="Filter by bill type" value={filterType}
+            onChange={(e) => { setSelectedSplitIds([]); setFilterType(e.target.value); }}
           >
             <option value="all">Rent &amp; utilities</option>
             <option value="rent">Rent only</option>
@@ -635,7 +638,7 @@ const Dashboard = () => {
                 <div className="flex items-start gap-3">
                   <input
                     type="checkbox"
-                    className="mt-1.5"
+                    className="mt-1.5" aria-label={`Select ${bill.bill_type} for ${split.tenant_name}`}
                     checked={selectedSplitIds.includes(split.id)}
                     onChange={() => toggleSelectSplit(split.id)}
                   />
@@ -653,7 +656,8 @@ const Dashboard = () => {
                 </div>
                 <div className="flex items-center justify-between sm:justify-end gap-3">
                   <div className="text-right">
-                    <Money dollars={split.owed_amount} className="text-secondary-900" />
+                    <Money cents={remainingCents(split)} className="text-secondary-900" />
+                    {Number(split.amount_paid) > 0 && <small> left</small>}
                     <OwedBreakdown split={split} />
                   </div>
                   <StatusBadge status={effectiveStatus(split, bill)} />

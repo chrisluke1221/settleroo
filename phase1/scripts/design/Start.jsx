@@ -63,7 +63,7 @@ function Welcome({begin}){
       <p className="ob-lead">Manage a few shared homes? Find a missing bill, catch an old balance and check what each person owes.</p>
       <div className="ob-buttons"><Action variant="primary" onClick={begin}>Try the three-home demo</Action>
         <Link to="/signin" className="ui-action btn-secondary">Open my workspace</Link></div>
-      <p className="ob-sub">Start with fictional data. No inbox connection or card required. Saving a separate home requires an invitation.</p>
+      <p className="ob-sub">Start with fictional data. No inbox connection or card required. An invitation lets you save a practice home.</p>
     </div>
     <div className="ob-preview"><div className="spread"><span className="ob-tag">Sample portfolio</span><span className="ob-chip">This cycle</span></div>
       <List/>
@@ -194,8 +194,8 @@ function Tour({restart}){
         <p className="guide-note">You found the missing gas bill, excluded $30 in old charges and checked a transfer. {duplicate?'The duplicate stayed out.':''}</p>
         <p className="ob-sub">Time in this demo · {Math.floor(result.seconds/60)} min {result.seconds%60} sec. This result stays on screen only.</p>
       </div>
-      <div className="ob-after stack"><h2>Try a home of your own</h2><p>Use a fictional household and a redacted bill. You choose whether to save the result in the private test workspace.</p>
-        <div className="tools"><Link className="ui-action btn-primary" to="/signin">Open my workspace</Link><Action onClick={restart}>Run again</Action></div>
+      <div className="ob-after stack"><h2>Try a home of your own</h2><p>Open your dashboard to manage real properties. If you have an invitation, choose Practice to save a fictional household.</p>
+        <div className="tools"><Link className="ui-action btn-primary" to="/signin">Open my dashboard</Link><Link className="ui-action btn-secondary" to="/practice">Open practice homes</Link><Action onClick={restart}>Run again</Action></div>
       </div>
     </div>}
   </Frame>

@@ -63,7 +63,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (!error) {
+      localStorage.removeItem('settleroo-phase1-session');
+      sessionStorage.removeItem('settleroo-phase1-return');
+      sessionStorage.removeItem('phase1-recover');
+    }
     if (error) throw error;
   };
 

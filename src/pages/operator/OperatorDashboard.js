@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
-import { useAuth } from '../../contexts/AuthContext';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -27,20 +26,13 @@ const PLAN_COLORS = {
   enterprise: 'bg-purple-100 text-purple-700',
 };
 
-// ─── MetricTile ───────────────────────────────────────────────────────────────
-
-const MetricTile = ({ label, value, sub, alert }) => (
-  <div className={`bg-white rounded-xl border p-5 flex flex-col gap-1 ${alert ? 'border-red-400 bg-red-50' : 'border-secondary-200'}`}>
-    <span className="text-xs font-medium text-secondary-500 uppercase tracking-wide">{label}</span>
-    <span className={`text-2xl font-bold ${alert ? 'text-red-600' : 'text-secondary-900'}`}>{value}</span>
-    {sub && <span className="text-xs text-secondary-400">{sub}</span>}
-  </div>
+const MetricTile = ({ label, value, sub }) => (
+  <div><span>{label}</span><strong>{value}</strong>{sub && <small>{sub}</small>}</div>
 );
 
 // ─── OperatorDashboard ────────────────────────────────────────────────────────
 
 export default function OperatorDashboard() {
-  const { user } = useAuth();
   const [metrics, setMetrics] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +73,7 @@ export default function OperatorDashboard() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-12 text-center text-secondary-500">
-        Loading operator data…
+        Loading founder dashboard…
       </div>
     );
   }
@@ -90,7 +82,7 @@ export default function OperatorDashboard() {
     return (
       <div className="max-w-7xl mx-auto px-4 py-12">
         <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-red-700">
-          <p className="font-semibold">Error loading operator data</p>
+          <p className="font-semibold">Unable to load live accounts</p>
           <p className="text-sm mt-1">{error}</p>
           <button onClick={load} className="mt-3 text-sm underline">Retry</button>
         </div>
@@ -99,62 +91,42 @@ export default function OperatorDashboard() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-secondary-900">Operator Console</h1>
-          <p className="text-sm text-secondary-500 mt-0.5">
-            Signed in as <span className="font-medium">{user?.email}</span>
-            {metrics?.computed_at && (
-              <span className="ml-2 text-secondary-400">
-                · Refreshed {relativeDate(metrics.computed_at)}
-              </span>
-            )}
-          </p>
-        </div>
-        <button
-          onClick={load}
-          className="text-sm text-primary-600 hover:text-primary-700 font-medium border border-primary-200 rounded-lg px-3 py-1.5 hover:bg-primary-50 transition-colors"
-        >
-          Refresh
-        </button>
+    <div className="live-wrap">
+      <div className="live-title">
+        <div><p className="kicker">Private · Operator access</p><h1>Founder dashboard</h1></div>
+        <button onClick={load} className="btn-secondary">Refresh</button>
       </div>
-
-      {/* O4 — Metrics tiles */}
+      <nav className="founder-tabs" aria-label="Founder dashboard">
+        <a href="/operator" aria-current="page">Overview</a>
+        <a href="/#/founder">Feedback inbox</a>
+        <a href="/#/founder?view=setup">Setup progress</a>
+        <a href="/#/founder?view=interviews">Interviews</a>
+      </nav>
       {metrics && (
-        <section>
-          <h2 className="text-sm font-semibold text-secondary-500 uppercase tracking-wide mb-3">
-            Business metrics (last 30 days)
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            <MetricTile label="Signups (30d)" value={metrics.signups_30d ?? '—'} />
-            <MetricTile label="Activated accounts" value={metrics.activated_accounts ?? '—'} sub="≥1 bill issued" />
-            <MetricTile label="WAU" value={metrics.wau ?? '—'} sub="Active landlords (7d)" />
-            <MetricTile label="Bills (30d)" value={metrics.bills_30d ?? '—'} />
-            <MetricTile
-              label="Split violations"
-              value={metrics.split_violations ?? '—'}
-              sub="Must be 0"
-              alert={metrics.split_violations > 0}
-            />
+        <section className="mb-8">
+          <div className="live-title">
+            <h2>Live accounts</h2>
+            {metrics.computed_at && <small>Updated {relativeDate(metrics.computed_at)}</small>}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
-            <MetricTile label="Link open rate" value={fmtPct(metrics.link_open_rate_pct)} sub="Viewed / sent (30d)" />
-            <MetricTile label="Confirm rate" value={fmtPct(metrics.confirm_rate_pct)} sub="Confirmed / claimed (30d)" />
-            <MetricTile label="MRR" value={fmt(metrics.mrr_cents)} />
-            <div className="bg-white rounded-xl border border-secondary-200 p-5">
-              <span className="text-xs font-medium text-secondary-500 uppercase tracking-wide">Plan mix</span>
-              <div className="mt-2 space-y-1">
-                {metrics.plan_mix && Object.entries(metrics.plan_mix).map(([plan, count]) => (
-                  <div key={plan} className="flex items-center justify-between text-sm">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${PLAN_COLORS[plan] || 'bg-secondary-100 text-secondary-700'}`}>
-                      {PLAN_LABELS[plan] || plan}
-                    </span>
-                    <span className="font-semibold text-secondary-800">{count}</span>
-                  </div>
-                ))}
-              </div>
+          <div className="founder-metrics">
+            <MetricTile label="Sign-ups" value={metrics.signups_30d ?? '—'} sub="Last 30 days" />
+            <MetricTile label="Activated" value={metrics.activated_accounts ?? '—'} sub="Issued at least one bill" />
+            <MetricTile label="Active landlords" value={metrics.wau ?? '—'} sub="Last 7 days" />
+            <MetricTile label="Bills issued" value={metrics.bills_30d ?? '—'} sub="Last 30 days" />
+          </div>
+          <div className={'audit-note ' + (metrics.split_violations > 0 ? 'needs-review' : '')}>
+            <b>Split violations · All time · {metrics.split_violations ?? 'Unknown'}</b>
+            {metrics.split_violations > 0 ?
+              <p>Some bill totals differ from the sum of their shares, excluding carried balances. Check the original rent or utility records before collecting or reissuing anything.</p>
+              : <p>Checks every non-draft bill against its shares, excluding carried balances.</p>}
+          </div>
+          <div className="founder-metrics secondary">
+            <MetricTile label="Link open rate" value={fmtPct(metrics.link_open_rate_pct)} sub="Viewed / sent · 30 days" />
+            <MetricTile label="Confirm rate" value={fmtPct(metrics.confirm_rate_pct)} sub="Confirmed / claimed · 30 days" />
+            <MetricTile label="Monthly recurring revenue" value={fmt(metrics.mrr_cents)} />
+            <div><span>Current plans</span>
+              {Object.entries(metrics.plan_mix || {}).map(([plan,count]) =>
+                <p key={plan}>{PLAN_LABELS[plan] || plan} · <b>{count}</b></p>)}
             </div>
           </div>
         </section>
@@ -163,19 +135,19 @@ export default function OperatorDashboard() {
       {/* O1 — Accounts list */}
       <section>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
-          <h2 className="text-sm font-semibold text-secondary-500 uppercase tracking-wide flex-1">
+          <h2 className="flex-1">
             Accounts ({filtered.length}{filtered.length !== accounts.length ? ` of ${accounts.length}` : ''})
           </h2>
           <div className="flex items-center gap-2 flex-wrap">
             <input
               type="text"
-              placeholder="Search email or name…"
+              aria-label="Find an account" placeholder="Search email or name…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="text-sm border border-secondary-200 rounded-lg px-3 py-1.5 w-52 focus:outline-none focus:ring-2 focus:ring-primary-300"
             />
             <select
-              value={planFilter}
+              aria-label="Filter by plan" value={planFilter}
               onChange={(e) => setPlanFilter(e.target.value)}
               className="text-sm border border-secondary-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-300"
             >
@@ -201,7 +173,7 @@ export default function OperatorDashboard() {
             No accounts match your filters.
           </div>
         ) : (
-          <div className="bg-white border border-secondary-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-secondary-200 rounded-xl overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-secondary-50 border-b border-secondary-200">
                 <tr>

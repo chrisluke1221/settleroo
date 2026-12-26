@@ -1,7 +1,7 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "npm ci --prefix phase1 --include=dev --no-audit --no-fund && npm run build && npm --prefix phase1 test && cd phase1 && node journey.cjs ../build"
+  command = "npm ci --prefix phase1 --include=dev --no-audit --no-fund && npm run build && npm --prefix phase1 test && cd phase1 && node journey.cjs ../build && node live-journey.cjs ../build"
   publish = "build"
   functions = "phase1/dist/functions"
 

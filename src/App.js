@@ -20,10 +20,34 @@ import OperatorAccountDetail from './pages/operator/OperatorAccountDetail';
 import { PropertyProvider } from './contexts/PropertyContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 
+const combined = process.env.REACT_APP_SETTLEROO_COMBINED === 'yes';
+
+// Leave the original implicit callback document in place until Supabase
+// finishes consuming the hash. Only send safe route hints to the public app.
+function SignIn({ resume = false }) {
+  const { pathname, search } = useLocation();
+  const { loading, isAuthenticated } = useAuth();
+  const params = new URLSearchParams(search);
+  const next = new URLSearchParams();
+  if (resume) next.set('redirect', pathname);
+  else if (params.get('redirect') === '/pricing') {
+    next.set('redirect', '/pricing');
+    for (const key of ['intent', 'plan', 'period']) {
+      if (params.get(key)) next.set(key, params.get(key));
+    }
+  }
+  const href = '/#/signin' + (next.size ? '?' + next : '');
+  React.useEffect(() => {
+    if (combined && !loading) window.location.replace(href);
+  }, [loading, href]);
+  if (combined) return loading ? null : <a href={href}>Continue to Settleroo</a>;
+  return isAuthenticated ? <Navigate to="/dashboard" replace /> : <Login />;
+}
+
 const RequireAuth = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return null;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) return combined ? <SignIn resume /> : <Navigate to="/login" replace />;
   return (
     <>
       <Helmet defer={false}>
@@ -41,7 +65,7 @@ const RequireAuth = ({ children }) => {
 const RequireOperator = ({ children }) => {
   const { isAuthenticated, isOperator, loading } = useAuth();
   if (loading) return null;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) return combined ? <SignIn resume /> : <Navigate to="/login" replace />;
   if (!isOperator) return <Navigate to="/dashboard" replace />;
   return (
     <>
@@ -67,7 +91,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={process.env.REACT_APP_SETTLEROO_COMBINED === 'yes' ? <PublicHome /> : <Home />} />
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<SignIn />} />
       <Route path="/pricing" element={<Pricing />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
@@ -131,20 +155,25 @@ function AppRoutes() {
 // standalone shell.
 const AppShell = () => {
   const location = useLocation();
+  const { user } = useAuth();
   const isTenantRoute = location.pathname.startsWith('/bill/') || location.pathname === '/demo-bill';
 
   if (isTenantRoute) {
     return <AppRoutes />;
   }
 
+  // Only landlord routes should load the ledger and run rent catch-up.
+  // Keying by user also clears private state when switching accounts.
+  const landlord = user && /^\/(dashboard|properties)(?:\/|$)/i.test(location.pathname);
   return (
-    <div className="min-h-screen flex flex-col bg-secondary-50">
+    <div className="live min-h-screen flex flex-col bg-secondary-50">
       <Header />
       <main className="flex-1">
-        <AppRoutes />
+        {landlord ? (
+          <PropertyProvider key={user.id}><AppRoutes /><UpgradeModal /></PropertyProvider>
+        ) : <AppRoutes key={user?.id || 'guest'} />}
       </main>
       <Footer />
-      <UpgradeModal />
     </div>
   );
 };
@@ -153,11 +182,9 @@ function App() {
   return (
     <HelmetProvider>
       <AuthProvider>
-        <PropertyProvider>
-          <Router>
-            <AppShell />
-          </Router>
-        </PropertyProvider>
+        <Router>
+          <AppShell />
+        </Router>
       </AuthProvider>
     </HelmetProvider>
   );

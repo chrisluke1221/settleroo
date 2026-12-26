@@ -21,7 +21,7 @@ async function build() {
   const define={'process.env.SETTLEROO_COMBINED':JSON.stringify(combined?'yes':'no'),'process.env.REACT_APP_SUPABASE_URL':JSON.stringify(url),'process.env.REACT_APP_SUPABASE_ANON_KEY':JSON.stringify(key)};
 
   const styles = await postcss([tailwind({ ...require('../../tailwind.config.js'),content:['./src/**/*.{js,jsx}','./scripts/design/*.jsx'] })])
-    .process(fs.readFileSync('src/index.css','utf8')+'\n'+fs.readFileSync('scripts/design/workspace.css','utf8')+'\n'+fs.readFileSync('scripts/design/beta.css','utf8')+'\n'+fs.readFileSync('scripts/design/landing.css','utf8'),{from:'src/index.css'});
+    .process(fs.readFileSync('src/index.css','utf8')+'\n'+fs.readFileSync('scripts/design/workspace.css','utf8')+'\n'+fs.readFileSync('scripts/design/beta.css','utf8')+'\n'+fs.readFileSync('scripts/design/landing.css','utf8')+'\n'+fs.readFileSync('scripts/design/tabs.css','utf8'),{from:'src/index.css'});
   fs.writeFileSync(path.join(output,'ui.css'),styles.css);
   await esbuild.build({
     entryPoints:['scripts/design/Beta.jsx'], banner:combined?{js:fs.readFileSync('scripts/design/legacy-return.banner','utf8')}:undefined, footer:combined?{js:'}'}:undefined, bundle:true, minify:true, outfile:path.join(output,'app.js'),loader:{'.js':'jsx'},

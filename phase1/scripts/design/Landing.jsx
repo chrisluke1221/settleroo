@@ -80,10 +80,10 @@ function Walkthrough({playing,play,step,select}){
 }
 const faq=[
   ['Can I try Settleroo without signing up?',<>Yes. The <Link to="/demo">interactive demo</Link> uses fictional homes. You can check a bill, preview a resident’s statement and record a sample receipt. Changes reset when you leave.</>],
-  ['Where are my existing homes and bills?',<>Open your <a href="/dashboard">existing dashboard</a> and sign in as usual. The beta uses the same login directory and keeps its practice homes separate.</>],
-  ['What can I import?', 'The beta reads a PDF, photo, screenshot or downloaded email in your browser. Check the supplier, billing period and current charges before saving. Use fictional or redacted documents. The demo simulates incoming mail.'],
-  ['Can I send a statement or collect a payment?', 'The beta lets you preview a combined email and test a private statement link with a signed-in account. It sends no tenant emails and moves no money. Only use sample residents and payment details.'],
-  ['How do I get into the private beta?',<>If you have an invitation, <Link to="/signin">sign in</Link> and enter your code once. You can try the demo without an invitation.</>]
+  ['Where are my existing homes and bills?',<>Open your <Link to="/signin">dashboard</Link> with your usual email. Your saved properties, tenants and bills are there. Practice homes are kept separate.</>],
+  ['What can I import?', 'Practice reads a PDF, photo, screenshot or downloaded email in your browser. Check the supplier, billing period and current charges before saving. Use fictional or redacted documents. The demo simulates incoming mail.'],
+  ['Can I send a statement or collect a payment?', 'Practice lets you preview a combined email and test a private statement link with a signed-in account. It sends no tenant emails and moves no money. Only use sample residents and payment details.'],
+  ['How do I get into the private beta?',<>If you have an invitation, <Link to="/practice">open Practice</Link> and enter your code once. You can try the demo without an invitation.</>]
 ]
 export default function Landing({section,signedIn}){
   const [open,menu]=useState(false),[playing,play]=useState(false),[step,select]=useState(0)
@@ -95,9 +95,9 @@ export default function Landing({section,signedIn}){
     <header><div className="lp-wrap lp-top"><Brand/>
       <nav id="landing-menu" className={open?'expanded':''} aria-label="Main">
         {[['how-it-works','How it works'],['plans','Pricing'],['faq','FAQ']].map(([to,label])=><Link key={to} to={'/'+to} onClick={()=>{menu(false);scroll(to)}}>{label}</Link>)}
-        <a className="lp-mobile" href="/dashboard">Existing dashboard</a>
+
       </nav>
-      <div className="lp-actions"><a href="/dashboard" className="lp-existing">Existing dashboard</a><Link className="lp-sign" to="/signin">{signedIn?'My workspace':'Sign in'}<ArrowUpRight size={16}/></Link>
+      <div className="lp-actions"><Link className="lp-sign" to="/signin">{signedIn?'My workspace':'Sign in'}<ArrowUpRight size={16}/></Link>
       <button ref={trigger} className="lp-mobile" onClick={()=>menu(!open)} aria-expanded={open} aria-label="Toggle menu" aria-controls="landing-menu">{open?<X/>:<Menu/>}</button></div>
     </div></header>
     <main>
@@ -115,13 +115,13 @@ export default function Landing({section,signedIn}){
       </div>
       <Walkthrough {...{playing,play,step,select}}/>
       <section id="plans" className="lp-pricing"><div className="lp-wrap">
-        <div><p className="lp-over">Pricing</p><h2>Free during the beta.</h2><p>Use your invitation to save a practice household. No automatic charges.</p><Link className="lp-main" to="/signin">{signedIn?'Open my workspace':'I have an invitation'}<ArrowRight size={18}/></Link></div>
+        <div><p className="lp-over">Pricing</p><h2>Free to practise.</h2><p>Use an invitation to save a practice household. Live subscriptions are unchanged.</p><Link className="lp-main" to="/practice">{signedIn?'Open practice homes':'I have an invitation'}<ArrowRight size={18}/></Link></div>
         <div className="lp-plan"><h3>Proposed plans after beta</h3><div className="lp-row"><span>Up to {freeHomes} homes</span><strong>Free</strong></div><div className="lp-row"><span>{freeHomes+1}+ homes</span><strong>A{money(monthlyCents(freeHomes+1))}<small> / month</small></strong></div><p>One monthly price for all your homes. Residents included.</p></div>
       </div></section>
       <section className="lp-wrap lp-faq" id="faq"><div><p className="lp-over">FAQ</p><h2>Before you start.</h2></div>
         <div>{faq.map(([q,a])=><details key={q}><summary>{q}<Plus size={19}/></summary><p>{a}</p></details>)}</div>
       </section>
     </main>
-    <footer className="lp-wrap"><Brand/><span><ShieldCheck size={17}/>Private beta · Sample data only</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
+    <footer className="lp-wrap"><Brand/><span><ShieldCheck size={17}/>Demo and practice use sample data</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
   </div>
 }

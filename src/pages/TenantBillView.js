@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, Receipt, Calendar, Users, CalendarDays, Paperclip, Mail } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import TenantShell from '../components/TenantShell';
+import { remainingCents } from '../lib/paymentStatus';
 import Money from '../components/Money';
 
 const TenantBillView = () => {
@@ -125,11 +126,11 @@ const TenantBillView = () => {
         <div className="bg-primary-50 border border-primary-100 rounded-lg p-4 mb-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-secondary-600">You owe</p>
-              <Money dollars={split.owed_amount} as="p" className="text-3xl text-primary-700" />
+              <p className="text-sm text-secondary-600">Remaining</p>
+              <Money cents={remainingCents(split)} as="p" className="text-3xl text-primary-700" />
             </div>
             <div className="text-right">
-              <p className="text-sm text-secondary-600">of total bill</p>
+              <p className="text-sm text-secondary-600">Bill total</p>
               <Money dollars={split.total_amount} as="p" className="text-lg text-secondary-900" />
             </div>
           </div>
@@ -143,7 +144,7 @@ const TenantBillView = () => {
           {amountPaid > 0 && split.status !== 'paid' && (
             <p className={`text-sm text-secondary-700 ${carriedOver > 0 ? 'mt-1' : 'mt-3 pt-3 border-t border-primary-100'}`}>
               You've paid <Money dollars={amountPaid} className="font-semibold text-secondary-900" /> so far —{' '}
-              <Money dollars={Number(split.owed_amount) - amountPaid} className="font-semibold text-secondary-900" /> still
+              <Money cents={remainingCents(split)} className="font-semibold text-secondary-900" /> still
               owing
             </p>
           )}

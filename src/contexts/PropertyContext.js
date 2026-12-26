@@ -32,7 +32,7 @@ export const PropertyProvider = ({ children }) => {
   const [billSplitExceptions, setBillSplitExceptions] = useState([]);
   const [rentRates, setRentRates] = useState([]);
   const [landlordSettings, setLandlordSettings] = useState({ notify_overdue: true, notify_rent: true, arrears_autopilot_enabled: false });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(user));
   const [error, setError] = useState(null);
   // Set when a plan limit blocks an action; the global UpgradeModal renders
   // from this. Cleared on dismiss.

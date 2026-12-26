@@ -255,7 +255,7 @@ export default function OperatorAccountDetail() {
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-sm text-secondary-500">
-          <Link to="/operator" className="hover:text-primary-600">Operator Console</Link>
+          <Link to="/operator" className="hover:text-primary-600">Founder dashboard</Link>
           <span>›</span>
           <span className="text-secondary-800 font-medium">{account?.email}</span>
         </div>

@@ -27,7 +27,7 @@ import StatusBadge from '../components/StatusBadge';
 import BillActivityTimeline from '../components/BillActivityTimeline';
 import SplitActions from '../components/SplitActions';
 import ConfirmModal from '../components/ConfirmModal';
-import { effectiveStatus, isOutstanding } from '../lib/paymentStatus';
+import { effectiveStatus, isOutstanding, remainingCents } from '../lib/paymentStatus';
 import { todayLocal } from '../lib/dates';
 
 const emptyTenant = {
@@ -222,7 +222,7 @@ const PropertyDetail = () => {
   const balanceFor = (tenantId) =>
     billSplits
       .filter((s) => s.tenant_id === tenantId && isOutstanding(s))
-      .reduce((sum, s) => sum + Math.round(Number(s.owed_amount) * 100), 0);
+      .reduce((sum, s) => sum + remainingCents(s), 0);
 
   // Most recent split for this tenant — the "show them the math" moment,
   // surfaced as a first-class action instead of buried in a bill's action row.
@@ -1334,11 +1334,11 @@ const PropertyDetail = () => {
         )}
       </div>
 
-      <div className="border-b border-secondary-200 mb-8 flex space-x-6">
+      <div className="property-tabs">
         {TABS.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => handleTabClick(tab.id)}
+            aria-pressed={activeTab === tab.id} onClick={() => handleTabClick(tab.id)}
             className={`pb-3 text-sm font-medium border-b-2 -mb-px transition-colors duration-200 ${
               activeTab === tab.id
                 ? 'border-primary-600 text-primary-700'
@@ -1728,12 +1728,10 @@ const PropertyDetail = () => {
             (s) => yearFilteredRentBills.some((b) => b.id === s.bill_id)
           );
           const totalCents = filteredSplits.reduce((sum, s) => sum + Math.round(Number(s.owed_amount) * 100), 0);
-          const paidCents = filteredSplits
-            .filter((s) => s.status === 'paid')
-            .reduce((sum, s) => sum + Math.round(Number(s.owed_amount) * 100), 0);
-          const outstandingCents = filteredSplits
-            .filter((s) => isOutstanding(s))
-            .reduce((sum, s) => sum + Math.round(Number(s.owed_amount) * 100), 0);
+          const outstandingCents = filteredSplits.reduce((sum, s) => sum + remainingCents(s), 0);
+          const paidCents = filteredSplits.reduce((sum, s) => sum + Math.round(
+            Number(s.status === 'paid' ? s.owed_amount : s.amount_paid || 0) * 100
+          ), 0);
           if (totalCents === 0) return null;
           return (
             <div className="flex items-center space-x-6 mb-4 text-sm">

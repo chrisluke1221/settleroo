@@ -1,5 +1,5 @@
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react'
-import {Link} from 'react-router-dom'
+import {Link,useSearchParams} from 'react-router-dom'
 import {MessageSquare,ArrowRight,RefreshCw,Lock,Users,ClipboardCheck} from 'lucide-react'
 import {Dialog,Action} from '../../src/components/Controls'
 import {authenticated} from './Auth'
@@ -102,7 +102,10 @@ function Survey({topic}){
 const steps=['Invitations activated','Workspaces created','Home saved','Residents added','Shared bills added','Statements created','Receipt confirmed']
 export function Founder(){
  const [data,set]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false)
- const [tab,select]=useState('Inbox'),[filter,pick]=useState('all'),[onlyNew,toggle]=useState(false)
+ const [params,changeView]=useSearchParams()
+ const view=params.get('view')
+ const tab=view==='interviews'?'Interviews':view==='setup'?'Setup progress':'Inbox'
+ const [filter,pick]=useState('all'),[onlyNew,toggle]=useState(false)
  const version=useRef(0)
  async function load(change){
    const n=++version.current
@@ -122,11 +125,16 @@ export function Founder(){
  const ratings=data?.entries.filter(e=>e.topic==='statement'&&e.rating)||[]
  const average=ratings.length?(ratings.reduce((s,e)=>s+e.rating,0)/ratings.length).toFixed(1)+' / 5':'—'
  return <div className="column founder">
-  <div className="spread"><div><p className="eyebrow"><Lock size={14}/> Founder only · Private beta</p><h1>Landlord feedback</h1></div>
+  <div className="spread"><div><p className="eyebrow"><Lock size={14}/> Private · Founder access</p><h1>Founder dashboard</h1></div>
   <Action icon={RefreshCw} disabled={busy} onClick={()=>load()}>Refresh</Action></div>
-  {error?<div className="warning" role="alert">{error} <Link to="/">Return to homes</Link></div>:!data?<p role="status">Checking access…</p>:<>
-   <div className="metrics">{[['Active workspaces',data.counts[1]],['Responses',data.total],['Statement ease',average],['Volunteers',data.volunteers.length]].map(([title,v])=><div key={title}><small>{title}</small><strong>{v}</strong></div>)}</div>
-   <div className="tools" aria-label="Dashboard views">{['Inbox','Setup progress','Interviews'].map(t=><Action key={t} variant={t===tab?'primary':'secondary'} aria-pressed={tab===t} onClick={()=>select(t)}>{t}</Action>)}</div>
+  <nav className="founder-tabs" aria-label="Founder dashboard">
+    {process.env.SETTLEROO_COMBINED==='yes'&&<a href="/operator">Overview</a>}
+    {[['Inbox','','Feedback inbox'],['Setup progress','setup','Setup progress'],['Interviews','interviews','Interviews']].map(([t,id,label])=>
+      <button key={t} aria-current={tab===t?'page':undefined} onClick={()=>changeView(id?{view:id}:{})}>{label}</button>)}
+  </nav>
+  {error?<div className="warning" role="alert">{error} <Link to="/practice">Return to homes</Link></div>:!data?<p role="status">Checking access…</p>:<>
+   <div className="metrics">{[['Practice workspaces',data.counts[1]],['Responses',data.total],['Statement ease',average],['Volunteers',data.volunteers.length]].map(([title,v])=><div key={title}><small>{title}</small><strong>{v}</strong></div>)}</div>
+
    {tab==='Inbox'?<section className="panel column">
     <div className="spread"><h2>Feedback inbox</h2><div className="tools">
       <select className="input-field" aria-label="Filter by question" value={filter} onChange={e=>pick(e.target.value)}><option value="all">All questions</option>
