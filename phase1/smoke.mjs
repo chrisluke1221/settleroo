@@ -11,7 +11,7 @@ const health=await fetch(base+'/api/health',{redirect:'error'})
 assert.equal(health.status,200)
 const fp=(await health.json()).fingerprint
 assert.match(fp,/^[a-f0-9]{64}$/)
-const paths=['','/','/classic','/classic-entry.html','/app.js','/ui.css','/neighbourhood.svg','/dm-sans.woff2','/fraunces.woff2','/match.pdf',main,'/dashboard','/properties','/bill/test-no-data','/privacy','/terms','/pricing','/login','/api/workspace','/api/resident']
+const paths=['','/','/classic','/classic-entry.html','/app.js','/ui.css','/neighbourhood.svg','/dm-sans.woff2','/fraunces.woff2','/match.pdf',main,'/dashboard','/properties','/bill/test-no-data','/privacy','/terms','/pricing','/login','/api/workspace','/api/resident','/api/founder','/api/feedback']
 await Promise.all(paths.map(async p=>{
  const r=await fetch(base+p,{cache:'no-store'})
  if(p.startsWith('/api/'))return assert.equal(r.status,401,p)

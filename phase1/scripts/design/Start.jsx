@@ -62,8 +62,8 @@ function Welcome({begin}){
       <h1>One clear statement for each resident.</h1>
       <p className="ob-lead">Manage a few shared homes? Find a missing bill, catch an old balance and check what each person owes.</p>
       <div className="ob-buttons"><Action variant="primary" onClick={begin}>Try the three-home demo</Action>
-        <Link to="/" className="ui-action btn-secondary">Open my workspace</Link></div>
-      <p className="ob-sub">Start with fictional data. No inbox connection or card required.</p>
+        <Link to="/signin" className="ui-action btn-secondary">Open my workspace</Link></div>
+      <p className="ob-sub">Start with fictional data. No inbox connection or card required. Saving a separate home requires an invitation.</p>
     </div>
     <div className="ob-preview"><div className="spread"><span className="ob-tag">Sample portfolio</span><span className="ob-chip">This cycle</span></div>
       <List/>
@@ -149,7 +149,7 @@ function Tour({restart}){
   return <Frame stage={step} screen={step} restart={restart}>
     {step===-1&&<Welcome begin={()=>{start(Date.now());go(0)}}/>}
     {step===0&&<>
-      <p className="ob-tag">This month · 3 managed homes</p><h1>{arrived?'All three bills have arrived':'Which home needs attention?'}</h1>
+      <p className="ob-tag">Simulated inbox · 3 practice homes</p><h1>{arrived?'All three bills have arrived':'Which home needs attention?'}</h1>
       <p className="ob-lead">Check expected bills before combining charges. We’ll work through Harbour House together.</p>
       <div className="ob-grid">
         <div className="ob-card"><List arrived={arrived} detail/></div>

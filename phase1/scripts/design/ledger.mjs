@@ -15,15 +15,16 @@ function text(value,length=80,optional=false){
   requireThat(typeof value==='string' && clean(value).length<=length && (optional||clean(value)), 'Complete the required fields and check their length.')
   return clean(value)
 }
-export function homeDetails(x,other){
+export function homeDetails(x,other,setup=false){
   const address=text(x.address,180),name=text(x.name,100,true)||address
   const home={id:x.id,code:x.id,address,name,mode:x.mode,lead:x.lead,payee:text(x.payee),payid:text(x.payid),people:[]}
   requireThat(['share','expense'].includes(home.mode),'Choose how you manage the bills.')
   requireThat(Number.isInteger(home.lead)&&home.lead>=0&&home.lead<=30,'Use 0–30 days before payment.')
   requireThat(/^[a-z0-9._+-]+@example\.invalid$/i.test(home.payid),'Use a fictional PayID ending in @example.invalid.')
+  home.expected=['electricity','gas','internet','water'].filter(t=>Array.isArray(x.expected)&&x.expected.includes(t))
   const err=propertyError(home,other,blankRule)
   requireThat(!err,err)
-  requireThat(Array.isArray(x.people)&&x.people.length<=30&&(home.mode==='expense'||x.people.length),'Add at least one resident.')
+  requireThat(Array.isArray(x.people)&&x.people.length<=30&&(setup||home.mode==='expense'||x.people.length),'Add at least one resident.')
   for(const p of x.people){
     const person={id:text(p.id,36),property_id:x.id,name:text(p.name),room:text(p.room,45,true),
       number_of_occupants:p.number_of_occupants,move_in_date:p.move_in_date,move_out_date:p.move_out_date||''}

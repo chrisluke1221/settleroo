@@ -204,3 +204,12 @@ Applied 20261222090000_phase1_workspace.sql to the linked project. The new schem
 - invitations holds a single-use SHA-256 digest primary key and expires_at (14 days by default).
 - workspaces holds owner_id (primary key referencing auth.users with delete cascade), revision, snapshot and previous_snapshot (JSONB), updated_at and revoked. A unique expression index covers the internal snapshot key.
 - public.settleroo_beta_store(text,integer,jsonb,text,text) is a security-definer RPC with an empty search path. It requires an authenticated user and a server-only header. It supports enrol, load and revision-checked save. Owner access uses auth.uid(). The resident route authorises each statement separately in the function using a private link and the authenticated claimant.
+
+## 2026-12-26 · Isolated onboarding feedback
+
+Applied 20261226090000_beta_research.sql. Only the private settleroo_phase1 schema holds research data. All three new tables have RLS enabled and no direct access for anon or authenticated users.
+
+- founder stores a single operator UUID. Provision the existing verified founder separately from the migration. The dashboard also checks current auth.users.raw_app_meta_data operator status and private.assert_operator() on every request.
+- responses stores a generated UUID, workspace author, allowlisted topic and stage, optional answer and rating, limited free text, creation time and review status. Author is excluded from dashboard results.
+- research_choices stores one row per participant with dismissed prompts, permission timestamp, consent version and verified email only following affirmative consent. Withdrawal clears those contact fields. Emails that no longer match the verified account are excluded from the list.
+- public.settleroo_beta_research(text,jsonb) requires the same authenticated deployment credential as beta storage. Its caller identity and contact address come from the database. Deleting or revoking a beta workspace removes choices and responses via clear_research. Before a new environment is enabled, an operator must set the single founder UID after verifying ownership.

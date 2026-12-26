@@ -1,3 +1,4 @@
+import {research} from './research.mjs'
 import {requireThat as check,id,day,validateBill,homeDetails,activeBills,preview,remaining,money} from './scripts/design/ledger.mjs'
 import {cents} from './scripts/design/statements.mjs'
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
@@ -24,9 +25,13 @@ async function change(state,a){
   const home=state.homes.find(h=>h.id===a.home)
   if(a.action==='home'){
     check(home||(!a.home&&state.homes.length<10),'Select a saved property or create up to ten homes.')
-    const value=homeDetails({...a.value,id:home?.id||id()},state.homes)
+    const value=homeDetails({...a.value,id:home?.id||id()},state.homes,!home&&a.setup===true)
+    if(value.mode==='expense')value.people=[]
     if(home){
-      check(home.mode===value.mode,'A saved household cannot switch billing arrangements.')
+      if(home.mode!==value.mode){
+        check(home.mode==='expense'&&value.mode==='share'&&!home.statements.length,'Keep the existing billing arrangement.')
+        check(!home.bills.length||a.convert===true,'Review the saved expenses before switching.')
+      }
       Object.assign(home,value)
     }else state.homes.push({...value,bills:[],statements:[]})
     audit(state,home?'Household updated':'Home added',value)
@@ -125,6 +130,7 @@ export async function api(request,db,user){
       a=JSON.parse(new TextDecoder().decode(bytes))
       if(portal)return await resident(a,user,db)
     }
+    if(['/api/feedback','/api/founder'].includes(url.pathname))return await research(request,db,a)
     let row=await db.load(null)
     if(!row&&a?.action==='enrol'){
       const token=String(a.invite||'').trim()
@@ -152,6 +158,7 @@ export async function api(request,db,user){
     if(!await save(db,null,revision,state))return conflict()
     return json({revision:revision+1,state:visible(state),...result})
   }catch(e){
+    if(e.code==='42501')return json({error:'Access unavailable for this account.'},403)
     if(e instanceof RangeError)return json({error:e.message},422)
     if(e instanceof SyntaxError||e instanceof TypeError)return json({error:'Check the supplied fields.'},400)
     return json({error:'Could not complete that change. Refresh to check saved records.'},503)

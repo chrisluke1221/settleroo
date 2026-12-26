@@ -52,7 +52,7 @@ function Login({recover,finish}){
       if(result.error){
         if(result.error.status===429)return fail('Too many attempts. Wait before trying again.')
         if(result.error.code==='email_not_confirmed')return fail('Confirm your email, then sign in.')
-        return fail(mode==='login'?'Check your sign-in details or use the same method you used for Roomtab.':'Could not finish this step. Check your details and try again.')
+        return fail(mode==='login'?'Check your sign-in details or use the same method you used for Settleroo.':'Could not finish this step. Check your details and try again.')
       }
       if(google)return
       if(mode==='update'){sessionStorage.removeItem('phase1-recover');finish();return}
@@ -78,7 +78,8 @@ function Login({recover,finish}){
       <form onSubmit={submit} className="panel column start">
         <h2>{titles[mode]}</h2>
         {process.env.SETTLEROO_COMBINED==='yes'&&mode==='login'&&<div className="notice">Looking for your saved properties or bills? <a href="/dashboard" className="quiet">Open your existing dashboard →</a></div>}
-        <small>{mode==='signup'?'Use a test email you control. Your login is shared with Roomtab. You need an invitation to create a beta workspace.':mode==='login'?'Use your existing login or create an account. This invitation-only beta has separate homes and statements.':'Changing your password also changes your Roomtab login.'}</small>
+        <small>{mode==='signup'?'Use a test email you control. Your login is shared with Settleroo. You need an invitation to create a beta workspace.':mode==='login'?'First time here? You’ll need an invitation code after sign-in to save a practice home. Resident links open separately.':'Changing your password also changes your Settleroo login.'}</small>
+        {mode==='login'&&<a className="quiet" href="#/demo">No invitation? Explore the free demo →</a>}
         {note&&<p className="notice" role="status">{note}</p>}
         {error&&<p className="warning" role="alert">{error}</p>}
         {mode==='login'&&<button type="button" className="ui-action btn-secondary" disabled={busy} onClick={e=>submit(e,true)}>Continue with Google</button>}
@@ -109,7 +110,7 @@ export function Auth({children}){
     return ()=>data.subscription.unsubscribe()
   },[])
   if(user===undefined)return <div className="beta"><main className="wrap">Checking your session…</main></div>
-  if(invalid)return <div className="beta"><main className="wrap"><p className="warning">That sign-in link could not be verified. Open a fresh link in the same browser that requested it.</p><a className="quiet" href="/">Return to sign in</a></main></div>
+  if(invalid)return <div className="beta"><main className="wrap"><p className="warning">That sign-in link could not be verified. Open a fresh link in the same browser that requested it.</p><a className="quiet" href="/#/signin">Return to sign in</a></main></div>
   if(!recover && (['/how-it-works','/faq','/plans'].includes(pathname)||(!user&&pathname==='/')))return <Landing section={pathname.slice(1)} signedIn={!!user}/>
   if(user&&!recover&&pathname==='/signin')return <Navigate to="/" replace/>
   if(!user||recover)return <Login recover={recover} finish={()=>{setRecover(false);location.replace('/')}}/>

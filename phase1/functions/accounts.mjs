@@ -6,7 +6,7 @@ import {api} from '../service.mjs'
 const reply=(status,error)=>Response.json({error},{status,headers:{'Cache-Control':'private, no-store'}})
 export async function handle(req,{url,key,bridge,makeClient=createClient}){
   const path=new URL(req.url).pathname
-  if(!['/api/workspace','/api/resident','/api/health'].includes(path))return reply(404,'Unknown route.')
+  if(!['/api/workspace','/api/resident','/api/health','/api/feedback','/api/founder'].includes(path))return reply(404,'Unknown route.')
   if(!url||!key||!bridge)return reply(503,'Preview configuration is incomplete.')
   if(path==='/api/health')return Response.json({status:'configured',fingerprint:createHash('sha256').update(bridge).digest('hex')},{headers:{'Cache-Control':'no-store'}})
   const token=req.headers.get('authorization')?.match(/^Bearer ([^\s]+)$/i)?.[1]
@@ -22,6 +22,11 @@ export async function handle(req,{url,key,bridge,makeClient=createClient}){
       return data
     }
     return await api(req,{
+      research:async(action,value)=>{
+        const {data,error}=await client.rpc('settleroo_beta_research',{p_action:action,p_input:value})
+        if(error)throw Object.assign(Error('Research unavailable'),{code:error.code})
+        return data
+      },
       load:key=>call('load',{p_lookup:key}),
       enrol:token=>call('enrol',{p_invite:token}),
       save:(key,revision,state)=>call('save',{p_lookup:key,p_revision:revision,p_state:state})

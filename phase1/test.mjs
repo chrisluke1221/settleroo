@@ -169,3 +169,59 @@ test('draft bootstrap persists only one credential and only returns its fingerpr
  const result=await handle(new Request(base+'/api/health'),{key:'anon',url:base,bridge:a})
  assert.equal((await result.json()).fingerprint,createHash('sha256').update(a).digest('hex'))
 })
+
+test('private surveys, founder-only data, verified email consent, withdrawal and removal',async()=>{
+ const person=await setup(),boss=await makeUser(),outside=await makeUser()
+ await db.query('insert into settleroo_phase1.founder(uid) values ($1)',[boss])
+ await db.query("update auth.users set raw_app_meta_data=jsonb_build_object('operator',true) where id=$1",[boss])
+ const ask=async(u,input,admin=false,origin=base)=>{
+   const resp=await api(new Request(base+(admin?'/api/founder':'/api/feedback'),input?{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(input)}:{}),store(u),u)
+   return [resp.status,await resp.json()]
+ }
+ const dashboard=async()=>{const [status,data]=await ask(boss,null,true);assert.equal(status,200);return data}
+ const feedback={action:'submit',topic:'statement',stage:'statement',message:'Easy to check',rating:4}
+ assert.equal((await ask(outside,feedback))[0],403)
+ assert.equal((await ask(person.user,null,true))[0],403)
+ assert.equal((await ask(person.user,{action:'dashboard',founder:true}))[0],422)
+ assert.equal((await ask(person.user,{...feedback,consent:'true'}))[0],422)
+ assert.equal((await ask(person.user,{...feedback,message:'person@example.invalid'}))[0],422)
+ assert.equal((await ask(person.user,feedback,false,'https://other.invalid'))[0],403)
+ await assert.rejects(rpc(boss,{research:'dashboard'},'wrong'))
+ assert.equal((await ask(person.user,feedback))[0],200)
+ const first=await dashboard()
+ assert.equal(first.entries.length,1)
+ assert.equal(first.volunteers.length,0)
+ assert.equal(first.entries[0].rating,4)
+ assert.equal(first.entries[0].author,undefined)
+ assert.equal(JSON.stringify(first).includes(person.user),false)
+ const review={action:'review',id:first.entries[0].id,reviewed:true}
+ assert.equal((await ask(person.user,review,true))[0],403)
+ assert.equal((await ask(boss,review,true))[1].entries[0].reviewed,true)
+ assert.equal((await ask(person.user,{action:'optin',email:'fake@example.invalid',consent:true}))[1].consented,true)
+ const second=await dashboard()
+ assert.equal(second.volunteers[0].email,person.user+'@example.invalid')
+ assert.equal(JSON.stringify(second.entries).includes('@'),false)
+ assert.equal((await ask(person.user,{action:'withdraw'}))[1].consented,false)
+ assert.equal((await dashboard()).volunteers.length,0)
+ await ask(person.user,{...feedback,consent:true})
+ assert.equal((await dashboard()).volunteers.length,1)
+ await person.request('erase',{confirm:'DELETE'})
+ assert.equal((await dashboard()).entries.length,0)
+ assert.equal((await dashboard()).volunteers.length,0)
+ await db.query('update auth.users set raw_app_meta_data=null where id=$1',[boss])
+ assert.equal((await ask(boss,null,true))[0],403)
+})
+test('expense conversion needs review and home setup can resume',async()=>{
+ const x=await setup('expense')
+ await x.add()
+ const value={...x.value,mode:'share'}
+ await x.request('home',{value},422)
+ const r=await x.request('home',{value,convert:true})
+ assert.equal(r.state.homes[0].bills.length,3)
+ assert.equal(r.state.homes[0].statements.length,0)
+ const extra={...value,address:'2 Fictional Road',name:'Lake House',people:[],expected:['gas','internet']}
+ const draft=await x.request('home',{home:null,setup:true,value:extra})
+ assert.equal(draft.state.homes[1].people.length,0)
+ const ready=await x.request('home',{home:draft.home,value:{...extra,people:value.people}})
+ assert.deepEqual(ready.state.homes[1].expected,['gas','internet'])
+})
