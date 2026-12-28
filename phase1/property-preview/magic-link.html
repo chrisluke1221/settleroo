@@ -1,0 +1,13 @@
+<!-- Proposed Supabase magic link template. Retain the link for existing clients.
+     Use only with a verified sender and the matching OTP length and expiry. -->
+<div style="background:#f1f6f4;padding:24px 12px;font:16px/1.55 Arial,sans-serif;color:#143a34">
+ <div style="max-width:440px;margin:auto;background:#fff;border-radius:16px;border:1px solid #dce5e2;padding:28px">
+  <strong style="color:#08675c;font-size:21px">Settleroo</strong>
+  <h1 style="font-size:24px;line-height:1.25">Your sign-in code</h1>
+  <p>Enter this code in the Settleroo window where you started signing in.</p>
+  <p style="color:#07574d;background:#e2f4ee;text-align:center;padding:16px;font:bold 25px monospace;letter-spacing:3px;border-radius:10px">{{ .Token }}</p>
+  <p>Use this code once within one hour. Never share it with anyone.</p>
+  <p>Using the original browser? <a href="{{ .ConfirmationURL }}" style="color:#08675c">Sign in with a link</a></p>
+  <p style="color:#506660;font-size:14px">If you didn’t request this email, you can ignore it.</p>
+ </div>
+</div>

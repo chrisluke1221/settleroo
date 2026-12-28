@@ -1,0 +1,203 @@
+import React,{useState} from 'react'
+import {ArrowLeft,ArrowRight,ChevronRight,Building2,ShieldCheck,AlertCircle,Home,Flame,Zap,Wifi,Droplet,FileText} from 'lucide-react'
+import {sum,summary,days} from './model.mjs'
+
+const money=n=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(n/100)
+const date=d=>d?new Date(d+'T00:00Z').toLocaleDateString('en-AU',{month:'short',year:'numeric',day:'numeric',timeZone:'UTC'}):'No due date'
+const monthName=m=>new Date(m+'-01T00:00Z').toLocaleDateString('en-AU',{month:'long',year:'numeric',timeZone:'UTC'})
+const period=b=>date(b.billing_period_start)+' – '+date(b.billing_period_end)
+const title=b=>b.bill_type[0].toUpperCase()+b.bill_type.slice(1)
+const count=(n,word)=>n+' '+word+(n===1?'':'s')
+const former=(t,asOf)=>t.status==='former'||(t.move_out_date&&t.move_out_date<asOf)
+const timingText=t=>t.history.checked.length?t.history.late.length+' of '+t.history.checked.length:'Insufficient history'
+function Badge({status}){
+  const css=status==='Overdue'?'red':status==='Paid up'||status==='Paid'?'green':status==='Upcoming'?'blue':'neutral'
+  return <span className={'badge '+css}>{status}</span>
+}
+function Icon({type}){
+  const Item=({rent:Home,electricity:Zap,water:Droplet,internet:Wifi,gas:Flame})[type]||FileText
+  return <i className={'icon '+type}><Item/></i>
+}
+function Totals({rows,asOf}){
+  const s=summary(rows)
+  return <section className="totals" aria-label="Outstanding amounts">
+    <div><span>Outstanding · AUD</span><strong>{money(s.outstanding)}</strong><small>All unpaid shares</small></div>
+    <div><span>Overdue</span><strong>{money(s.overdue)}</strong><small>{count(new Set(rows.filter(r=>r.overdue).map(r=>r.person.id)).size,'tenant')} past due</small></div>
+    <div><span>Due today or later</span><strong>{money(s.outstanding-s.overdue-s.undated)}</strong><small>From {date(asOf)}</small></div>
+    <div><span>No due date</span><strong>{money(s.undated)}</strong><small>Timing unknown</small></div>
+  </section>
+}
+function Ledger({rows,asOf,statement=false}){
+  if(!rows.length)return <p className="empty">No matching charges.</p>
+  return <div>{rows.map(r=>{
+    const b=r.bill
+    const label=r.forward?'Carried forward':r.split.status==='paid'?'Paid':!r.remaining?'No balance':r.overdue?'Overdue':r.due?'Upcoming':'No due date'
+    return <div key={r.split.id} className="record">
+      <Icon type={b.bill_type}/>
+      <div><b>{title(b)}</b><small>{period(b)}</small>
+        <small>{r.due?'Due '+date(r.due):'No due date'}{r.overdue?' · '+count(days(r.due,asOf),'day')+' overdue':''}</small>
+        {r.paid&&<small>Marked paid {date(r.paid)}</small>}
+        {r.carry>0&&<small>Includes {money(r.carry)} carried in</small>}
+        {r.forward&&<small>Balance moved to another bill</small>}
+        {(b.warning||b.needs_reissue)&&<small className="caution">Check this bill</small>}
+      </div>
+      <div className="right"><b>{money(r.remaining)} left</b><small>{money(r.owed)} original</small>
+        {!r.forward&&r.remaining>0&&r.owed>r.remaining&&<small>{money(r.owed-r.remaining)} paid</small>}<Badge status={label}/></div>
+      {statement&&<details className="span"><summary>How the charge was split</summary>
+        <p>Household bill {money(b.total)} · Your share {money(r.owed-r.carry)}{r.carry>0?' plus '+money(r.carry)+' from earlier bills':''}.</p>
+        {r.split.occupancy_days!=null&&r.split.percentage!=null&&<p>{count(r.split.occupancy_days,'day')} · {count(r.split.number_of_occupants,'occupant')} · {r.split.percentage}% recorded share</p>}
+      </details>}
+    </div>
+  })}</div>
+}
+function Who({people,open,asOf}){
+  const [filter,set]=useState('All'),[query,search]=useState('')
+  const choices={
+    'All':()=>true,'Overdue':t=>t.overdue>0,'Owing':t=>t.outstanding>0,
+    'Paid up':t=>t.status==='Paid up','No due date':t=>t.undated>0,
+    'Repeat late':t=>t.history.late.length>=2,'No charges':t=>!t.rows.length
+  }
+  const owing=people.filter(t=>t.outstanding)
+  const result=people.filter(t=>choices[filter](t)&&[t.name,t.room,t.property.name,t.property.address].join(' ').toLowerCase().includes(query.toLowerCase().trim()))
+  return <section className="card">
+    <div className="bar"><div><h2>Who owes me?</h2><small>{count(owing.length,'tenant')} with a balance · {count(people.filter(t=>t.status==='Paid up').length,'tenant')} paid up · {count(people.filter(t=>!t.rows.length).length,'tenant')} with no charges</small></div>
+      <div className="tools"><input type="search" aria-label="Find tenant or property" placeholder="Tenant, room or property" value={query} onChange={e=>search(e.target.value)}/>
+        <select aria-label="Payment status" value={filter} onChange={e=>set(e.target.value)}>
+          {Object.entries(choices).map(([label,test])=><option key={label} value={label}>{label} ({people.filter(test).length})</option>)}
+        </select>
+      </div>
+    </div>
+    {people.length>0&&<p className="note">{people.some(t=>t.overdue)?'Overdue balances appear first.':people.some(t=>t.undated)?'No known overdue charges. Some balances have no due date.':owing.length?'Up to date on recorded deadlines. Remaining balances are due today or later.':people.some(t=>t.rows.length)?'No outstanding balance on recorded shares.':'No charges recorded yet.'}</p>}
+    <div className="who heading"><span>Tenant / property</span><span>Status</span><span>Marked late · 12 mo</span><span className="right">Outstanding</span><span/></div>
+    {result.map(t=><button key={t.id} className="who pick" onClick={()=>open(t)}>
+      <div><b>{t.name}</b>{former(t,asOf)&&<small>Former tenant</small>}<small>{t.property.name} · {t.room}</small></div>
+      <div><Badge status={t.status}/>{t.overdue>0?<small className="danger">{money(t.overdue)} overdue</small>:t.latest?<small>Due {date(t.latest)}</small>:null}
+        {t.undated>0&&<small>{money(t.undated)} undated</small>}</div>
+      <div className="history"><span className="mobile">Marked late · </span>{timingText(t)}</div>
+      <b className="right">{money(t.outstanding)}</b><ChevronRight/>
+    </button>)}
+    {!result.length&&<p className="empty">No tenants match this view.</p>}
+    <details className="note"><summary>How balances and late dates work</summary>
+      <p>Owing includes overdue, upcoming and undated charges. Paid up means no open recorded shares. Check any bill warnings before relying on a zero balance. Former tenants stay visible.</p>
+      <p>Late dates count distinct due dates marked paid after the deadline, out of completed dates with reliable timing in the past 12 months. Two or more appear under Repeat late. Multiple bills due together count once. Open debts appear separately.</p>
+      <p>Backfilled charges, transferred balances, flagged bills and missing dates are excluded from timing. Payment dates reflect when a payment was marked in Settleroo, which may differ from when the bank received it. Dates use Melbourne time.</p>
+    </details>
+  </section>
+}
+function Tenant({t,asOf}){
+  const [kind,set]=useState('All')
+  const h=t.history
+  const rows=t.rows.filter(r=>kind==='All'||(kind==='Owing'?r.remaining>0:kind==='Rent'?r.bill.bill_type==='rent':r.bill.bill_type!=='rent'))
+  return <>
+    <div className="bar"><div><h1>{t.name}</h1><p>{t.property.name} · {t.room} · {former(t,asOf)?'Former tenant':'Tenant'}</p>
+      <small>Moved in {date(t.move_in_date)}{t.move_out_date?' · Moved out '+date(t.move_out_date):''}</small></div><Badge status={t.status}/></div>
+    <Totals rows={t.rows} asOf={asOf}/>
+    <article className="card"><h2>Payment history · last 12 months</h2>
+      <p>{h.checked.length?<><b>{timingText(t)}</b> completed due dates marked paid late.</>:'No completed due dates with reliable timing.'} {count(h.open,'overdue date')} still open.</p>
+      {!!h.late.length&&<p className="caution">{h.late.map(date).join(' · ')}</p>}
+      <small>{count(h.excluded,'closed date')} excluded from timing · {count(h.missing,'undated charge')} across all history. Dates reflect when Settleroo recorded payment. Historical entries added after their deadline are excluded.</small>
+    </article>
+    <section className="card"><div className="bar"><h2>All charges</h2><select aria-label="Charges" value={kind} onChange={e=>set(e.target.value)}>
+      {['All','Owing','Rent','Utilities'].map(k=><option key={k}>{k}</option>)}</select></div><Ledger {...{rows,asOf}}/></section>
+  </>
+}
+function Bills({bills,heading}){
+  return <section className="card"><h2>{heading}</h2>{!bills.length&&<p className="empty">No bills recorded.</p>}
+    {bills.map(b=><details key={b.id} className="bill"><summary>
+      <span className="record"><Icon type={b.bill_type}/><span><b>{title(b)}</b><small>{period(b)}</small><small>{b.due_date?'Due '+date(b.due_date):'No due date'}</small></span>
+      <span className="right"><b>{money(b.total)}</b><small>{money(summary(b.rows).outstanding)} left</small></span></span>
+      {b.warning||b.needs_reissue?<span className="caution">Check allocation or reissue status</span>:null}
+      <span className="action">View shares</span></summary>
+      {b.rows.length===0&&<p>No shares recorded.</p>}
+      {b.rows.map(r=><div className="bar share" key={r.split.id}><b>{r.person.name}</b>
+        <span>{money(r.owed)} charged · {r.forward?'Carried forward':money(r.remaining)+' left'}</span></div>)}
+    </details>)}
+  </section>
+}
+function Statements({property,months,month,select,asOf}){
+  const [selected,pick]=useState('')
+  if(!months.length)return <section className="card">No utility bills on record yet.</section>
+  const all=property.bills.filter(b=>b.month===month&&b.bill_type!=='rent')
+  const groups=property.people.map(person=>({person,rows:person.rows.filter(r=>all.includes(r.bill))})).filter(g=>g.rows.length)
+  const group=groups.find(g=>g.person.id===selected)||groups[0]
+  return <>
+    <div className="bar"><div><h2>Monthly utility statements</h2><small>Grouped by period end. Original deadlines apply. Rent stays separate.</small></div>
+      <select aria-label="Statement month" value={month} onChange={e=>{select(e.target.value);pick('')}}>{months.map(m=><option key={m} value={m}>{monthName(m)}</option>)}</select></div>
+    {!group?<div className="warning">No recorded shares for this month.</div>:<div className="split">
+      <section className="card"><h2>Tenants</h2>
+        {groups.map(g=><button className="bar pick" key={g.person.id} aria-pressed={group.person.id===g.person.id} onClick={()=>pick(g.person.id)}>
+          <div><b>{g.person.name}</b><small>{g.person.room}</small></div><b>{money(summary(g.rows).outstanding)} left</b></button>)}
+        <small className="note">Preview only. No statement is issued or sent.</small>
+      </section>
+      <section className="card"><p className="eyebrow">Tenant preview · {monthName(month)}</p>
+        <h2>{group.person.name} · {group.person.room}</h2><p>{property.address}</p>
+        <div className="banner"><div><small>Remaining for these bills</small><strong>{money(summary(group.rows).outstanding)}</strong></div>
+          <span>{count(group.rows.length,'utility charge')}</span></div>
+        <Ledger rows={group.rows} asOf={asOf} statement/>
+      </section>
+    </div>}
+  </>
+}
+export default function Portfolio({data,demo}){
+  const [propertyId,setProperty]=useState(''),[section,view]=useState('Overview'),[selected,pick]=useState(null),[selectedMonth,setMonth]=useState('')
+  const {properties,people,rows,asOf}=data
+  const property=properties.find(p=>p.id===propertyId)
+  const tenants=property?people.filter(t=>t.property===property):people
+  const entries=property?rows.filter(r=>r.person.property===property):rows
+  const issues=(property?[property]:properties).flatMap(p=>p.warnings.map(b=>({p,b})))
+  const utilities=property?.bills.filter(b=>b.bill_type!=='rent')||[]
+  const months=[...new Set(utilities.map(b=>b.month))]
+  const month=months.includes(selectedMonth)?selectedMonth:months[0]
+  const latest=utilities.filter(b=>b.month===months[0])
+  const prior=utilities.filter(b=>months.slice(1,4).includes(b.month))
+  const absent=[...new Set(prior.filter(b=>!latest.some(l=>l.bill_type===b.bill_type)).map(title))]
+  function go(id='',tab='Overview'){
+    pick(null);view(tab);setProperty(id);setMonth('');window.scrollTo(0,0)
+  }
+  function open(t){pick(t);window.scrollTo(0,0)}
+  return <main className="stack">
+    <div className="bar">
+      {selected?<button onClick={()=>pick(null)}><ArrowLeft/> Back to {property?property.name:'portfolio'}</button>:
+        property?<button onClick={()=>go()}><ArrowLeft/> All properties</button>:<p className="eyebrow">Your portfolio</p>}
+      <small>{demo?'Sample data · ':''}{date(asOf)} · Melbourne</small>
+    </div>
+    {selected?<Tenant t={selected} asOf={asOf}/>:<>
+      <div className="bar"><div className="name"><h1>{property?property.name:'Property overview'}</h1><p>{property?property.address:properties.length+(properties.length===1?' property':' properties')+' · '+count(people.length,'tenant')+' including former tenants'}</p></div>
+        <select aria-label="Property" value={propertyId} onChange={e=>go(e.target.value)}>
+          <option value="">All properties</option>{properties.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
+      {property&&<nav aria-label="Property sections">{['Overview','Bills','Statements','Tenants','Rent'].map(label=>
+        <button key={label} aria-pressed={section===label} onClick={()=>view(label)}>{label}</button>)}</nav>}
+      {!!issues.length&&<section className="warning"><b><AlertCircle/> {count(issues.length,'bill')} to check</b>
+        <p>Balances use recorded shares only. Verify these bills before collecting payment.</p>
+        {issues.map(({p,b})=><button key={b.id} onClick={()=>go(p.id,b.bill_type==='rent'?'Rent':'Bills')}>{p.name} · {title(b)} · {period(b)} · {money(b.total)} · {b.rows.length?'Review shares':'No shares recorded'} <ChevronRight/></button>)}
+      </section>}
+      {!properties.length?<article className="card"><h2>No properties found</h2><p>Check that you signed in with the account you use for Settleroo.</p></article>:<>
+        {section==='Overview'&&<>
+          <Totals rows={entries} asOf={asOf}/>
+          {property&&<section className="banner">
+            <div><h2>{monthNameOrEmpty(months[0])}</h2><p>{latest.length?count(latest.length,'utility bill')+' · '+money(sum(latest,b=>b.total))+' billed':'Rent appears under Rent.'}</p>
+            {!!absent.length&&<small>Seen in earlier months only · {absent.join(', ')}. Check whether another bill is expected.</small>}</div>
+            {!!latest.length&&<button className="btn-primary" onClick={()=>{setMonth('');view('Statements')}}>Review statements <ArrowRight/></button>}
+          </section>}
+        </>}
+        {(section==='Overview'||section==='Tenants')&&<Who key={propertyId} people={tenants} open={open} asOf={asOf}/>}
+        {!property&&<section><h2 className="section-title">Properties</h2><div className="homes">{properties.map(p=>{
+          const summaryRows=p.bills.flatMap(b=>b.rows),s=summary(summaryRows)
+          return <button className="card house" key={p.id} onClick={()=>go(p.id)}>
+            <div className="bar"><i><Building2/></i><ChevronRight/></div>
+            <h3>{p.name}</h3><small>{p.address}</small>
+            <div className="house-foot"><span>{count(p.people.length,'tenant')}</span><b>{money(s.outstanding)} left</b></div>
+            {s.overdue>0&&<small className="danger">{money(s.overdue)} overdue</small>}
+          </button>
+        })}</div></section>}
+        {section==='Bills'&&<Bills bills={utilities} heading="Utility bills"/>}
+        {section==='Statements'&&<Statements {...{property,months,month,asOf}} select={setMonth}/>}
+        {section==='Rent'&&<Bills bills={property.bills.filter(b=>b.bill_type==='rent')} heading="Rent history"/>}
+      </>}
+    </>}
+    <footer><ShieldCheck/> {demo?'Fictional example · No account connected':'Read only · No messages, payments or record changes'}</footer>
+  </main>
+}
+function monthNameOrEmpty(m){return m?monthName(m)+' utilities':'No utilities recorded yet'}
