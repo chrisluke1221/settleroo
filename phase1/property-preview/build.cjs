@@ -19,4 +19,4 @@ fs.writeFileSync(out+'/_headers',[
  '  X-Content-Type-Options: nosniff','  X-Frame-Options: DENY',
  "  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src "+base+"; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",""
 ].join('\n'))
-console.log('Read-only static preview built',{callbacks,codes})
+console.log('Property actions preview built',{callbacks,codes})

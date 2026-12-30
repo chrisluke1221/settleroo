@@ -65,3 +65,55 @@ test('incomplete pages, duplicate rows and wrong account fail closed',async()=>{
  await assert.rejects(read('one',()=>response([{id:'a',landlord_id:'one'}],2)))
  await assert.rejects(read('one',()=>Response.json([])))
 })
+
+import {correction,persist,message} from './actions.mjs'
+
+test('draft for one resident only, overdue only, partial payment and grouping',()=>{
+ const {people,asOf}=run()
+ const alex=people.find(t=>t.id==='Alex'),sam=people.find(t=>t.id==='Sam')
+ const reminder=message(alex,asOf)
+ assert.equal(reminder.total,'$90.00')
+ assert.equal(reminder.count,3)
+ assert.match(reminder.body,/40.00 paid/)
+ assert.doesNotMatch(reminder.body,/Rent|300.00|Sam|Room 2/)
+ const statement=message(alex,asOf,'2026-11')
+ assert.equal(statement.count,3)
+ assert.match(statement.subject,/November 2026/)
+ assert.match(statement.body,/Electricity[\s\S]+Gas[\s\S]+Internet/)
+ assert.equal(message(sam,asOf),null)
+ assert.equal(message(sam,asOf,'2026-11').total,'$0.00')
+ assert.equal(message(people.find(t=>t.id==='Jo'),asOf),null)
+ alex.rows.find(r=>r.overdue).bill.warning=true
+ assert.equal(message(alex,asOf).blocked,true)
+ assert.equal(message(alex,asOf,'2026-11').blocked,true)
+})
+
+const row={id:'home',name:'Home',address:'Example',landlord_id:'one',updated_at:'2026-12-01T04:00:00Z'}
+const session=id=>({user:{id},access_token:'test'})
+const save=(owner,values,service)=>persist(session(owner),'https://example.invalid','public','properties',row,values,service)
+
+test('only reviewed display fields can change, owner and version required',async()=>{
+ let requests=0
+ const service=(href,opts)=>{
+   requests++
+   const url=new URL(href)
+   assert.equal(url.pathname,'/rest/v1/properties')
+   assert.equal(url.searchParams.get('landlord_id'),'eq.one')
+   assert.equal(url.searchParams.get('id'),'eq.home')
+   assert.equal(url.searchParams.get('updated_at'),'eq.'+row.updated_at)
+   assert.equal(opts.method,'PATCH')
+   assert.deepEqual(JSON.parse(opts.body),{name:'New'})
+   return Response.json([{...row,name:'New',updated_at:'2026-12-30T04:00:00Z'}])
+ }
+ for(const patch of [{name:' '},{name:'Home'},{name:'<a>'},{room:'R1'},{landlord_id:'two'},{total_amount:1}])
+   await assert.rejects(save('one',patch,service))
+ await assert.rejects(save('two',{name:'New'},service))
+ assert.throws(()=>correction('bills',row,{name:'Other'}))
+ assert.throws(()=>correction('tenants',row,{move_in_date:'2026-01-01'}))
+ assert.deepEqual(correction('tenants',row,{room:' Room 1 '}),{room:'Room 1'})
+ assert.equal(requests,0)
+ assert.equal((await save('one',{name:' New ',address:'Example'},service)).name,'New')
+ assert.equal(requests,1)
+ for(const result of [[],[{...row,name:'New',landlord_id:'two'}],[row,row],[row]])
+   await assert.rejects(save('one',{name:'New'},()=>Response.json(result)))
+})

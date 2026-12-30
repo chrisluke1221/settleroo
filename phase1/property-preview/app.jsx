@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createClient} from '@supabase/supabase-js'
 import {Layers,Lock,ArrowRight,ArrowLeft,LogOut,RefreshCw,Mail,ChevronRight,ShieldCheck} from 'lucide-react'
+import {Workspace} from './controls'
+import {persist,correction} from './actions.mjs'
 import {readPortfolio} from './data.mjs'
 import {portfolio} from './model.mjs'
 import {sample} from './examples.mjs'
@@ -68,7 +70,7 @@ function Login({demo}){
   return <main className="welcome">
     <section><p className="eyebrow">Landlord preview</p><h1>Who still owes you?</h1>
       <p className="lead">See unpaid rent and utilities across your properties. Check what’s late, what’s due next and what’s already covered.</p>
-      <div className="assure"><ShieldCheck/><div><b>Read-only access</b><small>Your records stay as they are. No bills, reminders or payments are created here.</small></div></div>
+      <div className="assure"><ShieldCheck/><div><b>You control every change</b><small>Review property and tenant edits before saving. Bills stay read-only and no messages are sent.</small></div></div>
     </section>
     <form className="card login" onSubmit={e=>{e.preventDefault();submit(verify?mode:mode==='password'||(!EMAIL_CODES&&!CALLBACKS)?'password':'send')}}>
       <h2>{fictional?'Try a sample code':verify?'Enter your code':mode==='link'?'Check your email':'Sign in to Settleroo'}</h2>
@@ -87,11 +89,27 @@ function Login({demo}){
       {(mode==='verify'||mode==='link')&&<button disabled={busy||seconds>0} type="button" onClick={()=>submit('send')}>{seconds?'Resend in '+seconds+'s':'Resend email'}</button>}
       {mode==='entry'?<>
         {(CALLBACKS||EMAIL_CODES)&&<button type="button" disabled={busy} onClick={()=>change('password')}>Use my password</button>}
-        <hr/><button className="btn-secondary" type="button" disabled={busy} onClick={()=>change('sample')}>Try the code demo <ChevronRight/></button>
+        <hr/><button className="btn-secondary" type="button" disabled={busy} onClick={demo}>Explore sample properties <ChevronRight/></button>
+        <button type="button" disabled={busy} onClick={()=>change('sample')}>Try the code demo</button>
         <small>{EMAIL_CODES?'The demo uses fictional records.':'Email codes are in testing. The demo uses fictional records. '+(CALLBACKS?'Live email links are limited to project team members.':'')}</small>
       </>:<button type="button" disabled={busy} onClick={()=>change('entry')}><ArrowLeft/> Back to sign in</button>}
     </form>
   </main>
+}
+
+function Manager({initial,session}){
+  const demo=!session
+  const [source,update]=useState(initial)
+  const [inbox,setInbox]=useState(new Map())
+  const data=React.useMemo(()=>portfolio(source,demo?'2026-12-28':undefined),[source,demo])
+  async function save(table,row,patch){
+    const changed=demo?correction(table,row,patch):await persist(session,base,PUBLIC_KEY,table,row,patch)
+    update(prev=>({...prev,[table]:prev[table].map(x=>x.id===row.id?{...x,...changed}:x)}))
+  }
+  function deliver(draft){
+    if(demo)setInbox(prev=>prev.has(draft.key)?prev:new Map(prev).set(draft.key,draft))
+  }
+  return <Workspace.Provider value={{demo,save,inbox,deliver}}><Portfolio data={data} demo={demo}/></Workspace.Provider>
 }
 
 function Reader({session,version}){
@@ -101,13 +119,13 @@ function Reader({session,version}){
     load(null);fail(false)
     const timer=setTimeout(()=>{ctrl.abort();fail(true)},25000)
     readPortfolio(session,base,PUBLIC_KEY,ctrl.signal).then(result=>{
-      if(!ctrl.signal.aborted)load(portfolio(result))
+      if(!ctrl.signal.aborted){portfolio(result);load(result)}
     }).catch(()=>{if(!ctrl.signal.aborted)fail(true)}).finally(()=>clearTimeout(timer))
     return ()=>{clearTimeout(timer);ctrl.abort()}
   },[session.access_token,version])
   if(failed)return <main><p role="alert" className="warning">We couldn’t load the complete ledger. Refresh or sign in again. Totals are hidden until all records load.</p></main>
   if(!data)return <main role="status">Checking property balances…</main>
-  return <Portfolio data={data}/>
+  return <Manager initial={data} session={session}/>
 }
 function App(){
   const [session,set]=useState(undefined),[demo,show]=useState(false),[version,refresh]=useState(0)
@@ -125,12 +143,12 @@ function App(){
   }
   return <>
     <header><div className="wrap bar"><div className="brand"><i><Layers/></i> Settleroo</div>
-      <div className="tools"><small className="label"><Lock/>{demo?'Sample data':'Read only'}</small>
+      <div className="tools"><small className="label"><Lock/>{demo?'Sample data':session?'Live records':'Preview'}</small>
         {session&&<button onClick={()=>refresh(n=>n+1)}><RefreshCw/> Refresh</button>}
         {(demo||session)&&<button onClick={exit}><LogOut/>{demo?'Exit demo':'Sign out'}</button>}</div>
     </div></header>
     {error&&<p role="alert" className="warning wrap">{error}</p>}
-    {session===undefined?<main role="status">Checking sign-in…</main>:session?<Reader key={session.user.id} session={session} version={version}/>:demo?<Portfolio data={portfolio(sample(),'2026-12-28')} demo/>:<Login demo={()=>show(true)}/>}
+    {session===undefined?<main role="status">Checking sign-in…</main>:session?<Reader key={session.user.id+"-"+version} session={session} version={version}/>:demo?<Manager initial={sample()}/>:<Login demo={()=>show(true)}/>}
   </>
 }
 createRoot(document.getElementById('root')).render(<App/>)

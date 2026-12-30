@@ -54,7 +54,7 @@ nav button[aria-pressed=true]{box-shadow:inset 0 -2px var(--sea)}
 .totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:26px 28px;background:#0d514b;border-radius:17px;color:white;gap:20px}
 .totals span,.totals small{font-size:.88rem;color:#c7e8e3}
 .totals strong{font-size:clamp(1.45rem,2.5vw,1.93rem);line-height:1.55;letter-spacing:-.035em;display:block}
-.totals>div+div{border-left:1px solid #42756d;padding-left:22px}
+.totals>*+*{border-left:1px solid #42756d;padding-left:22px}
 .who{display:grid;grid-template-columns:minmax(165px,1.5fr) minmax(125px,1fr) minmax(120px,1fr) minmax(103px,.7fr) 20px;align-items:center;gap:12px}
 .pick{color:var(--ink);border-top:1px solid var(--line);border-radius:0;padding:16px 8px;width:100%;font-weight:480}
 .pick b,.record b{font-weight:690}
@@ -119,7 +119,7 @@ input.otp{font-size:1.3rem;letter-spacing:.18em}
   .lead{font-size:1rem}
   .assure{margin-top:14px;padding:12px}
   .totals{grid-template-columns:1fr 1fr;gap:16px;padding:19px}
-  .totals>div+div{border:0;padding:0}
+  .totals>*+*{border:0;padding:0}
   .who{grid-template-columns:1fr minmax(100px,auto) 18px;gap:6px 12px}
   .who>div:nth-child(2){text-align:right}
   .who>svg{grid-row:1/3;grid-column:3}
@@ -150,3 +150,47 @@ input.otp{font-size:1.3rem;letter-spacing:.18em}
   .tools button{padding-inline:6px}
   button{min-height:44px}
 }
+
+/* Only the selected tenant's draft belongs in the printout. */
+.edit,.compose{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.edit button{padding:5px 0;min-height:36px}
+.edit small,.confirm{color:var(--sea);font-weight:600}
+.edit small svg{width:15px}
+.compose{margin-top:15px}
+.compose .btn-secondary{color:var(--sea);width:100%}
+dialog{width:min(94%,550px);padding:24px;border-radius:19px;box-shadow:0 15px 70px #05261f26;max-height:92dvh;color:var(--ink);border:1px solid var(--line);overscroll-behavior:contain}
+dialog::backdrop{background:#09241f70;backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+dialog>div:first-child{margin-bottom:8px}
+dialog h2{margin:0}
+.editor{display:grid;gap:17px;margin-top:22px}
+.editor label{display:grid;gap:7px;font-weight:650;font-size:.93rem}
+.editor input{font-weight:450}
+.diff{border-left:3px solid var(--sea);padding:0 15px}
+.diff del,.diff b{display:block;margin-top:3px}
+.diff del{color:var(--muted)}
+.post{border:1px solid var(--line);border-radius:14px;background:linear-gradient(#edf9f5,white 140px);padding:20px;margin:14px 0;user-select:text}
+.post h3{margin:9px 0 18px}
+.body{white-space:pre-wrap;font-size:.94rem;line-height:1.55}
+.editor label.approval{display:flex;gap:10px;align-items:center;font-weight:510}
+.approval input{width:19px;height:19px;min-height:0;flex:none;accent-color:var(--sea)}
+.confirm{padding:13px;background:var(--soft);border-radius:10px}
+@media(max-width:500px){dialog,.post{padding:15px}.editor .bar{flex-direction:column-reverse}.editor .bar button{width:100%}.edit button{min-height:44px}}
+#print-draft{display:none}
+@media print{
+ body,body:has(dialog[open]){overflow:visible;background:white}
+ #root,dialog[open]{display:none!important}
+ dialog::backdrop{background:none;backdrop-filter:none}
+ #print-draft{display:block}
+ #print-draft h2{margin:18px 0}
+}
+
+.totals button{display:block;color:white;padding-block:0;padding-right:0;text-align:left;border-radius:0;font-weight:inherit}
+.totals button span{display:flex;align-items:center;gap:4px}
+.totals button:focus-visible{outline-color:white;outline-offset:5px}
+.totals button:hover,.totals button:focus-visible{background:transparent}
+.totals button:hover span{text-decoration:underline;color:white}
+.totals button:hover svg{transform:translateX(3px)}
+.totals button strong{font-weight:700}
+.reset{margin-top:10px;padding:0 12px;border-radius:10px;background:var(--soft)}
+.totals button:first-child{padding-left:0}

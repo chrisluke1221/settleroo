@@ -1,0 +1,13 @@
+# Property actions preview
+
+Continue the approved property preview on a separate Netlify draft. Keep the main deployment and existing rent automation untouched. Only authenticated, owner-scoped corrections to property name/address and tenant name/room can persist, after a before/after review and an explicit action. Reuse the existing update policies and updated_at triggers for optimistic concurrency. Reject invalid records, stale writes and unexpected fields. Never resubmit automatically. In sample mode keep changes in memory, reset on exit and perform no network calls.
+
+Use one utility statement for each person and period-end month with original due dates. Offer a single reminder for a person's overdue shares only. Prepare each message from recorded amounts and block flagged allocations. Keep private information for other residents, bank details and access links out of the message. Provide an explicit copy action for drafts and an in-memory simulated inbox for the sample journey. Never send real messages, schedule follow-ups, change financial records or imply payment confirmation. Marking a message viewed in the demo must have no effect on the ledger.
+
+## Acceptance checks
+
+- Explore sample properties. Choose Overdue, open Alex and verify only $90 of $390 belongs on a reminder. Review and simulate one reminder. Reopen the sample inbox and verify the balance is unchanged. Returning to the portfolio retains the filter.
+- Clear filters. Choose Bay House, correct a property name and a room label, review the changes and save in the demo. Under Statements, review one November email with three bills. Check that Sam's separate draft shows $0. Leave and re-enter to confirm the demo resets.
+- On a signed-in account, confirm the Live records badge. Review then cancel a correction. Only confirm an intended production edit. Refresh to check persistence. Drafts may be copied or printed. Flagged allocations require review.
+- Run node --test phase1/property-preview/model.test.mjs. Build the draft with public project settings, PREVIEW_CALLBACKS=yes and PREVIEW_EMAIL_CODES=no. Run node phase1/property-preview/journey.cjs --callbacks against that build. This uses fictional sessions and a mock service for all writes and OAuth callbacks. Verify real policies and update triggers using metadata queries only. No real customer rows should be edited by automated tests.
+- The preview deployment contains static files only. Verify the exact draft address in the shared sign-in redirect list, keep the production site URL unchanged and remove the draft entry when retiring it. Google sign-in and confirmed saves with a real account are user acceptance checks. Email codes remain demo-only.
