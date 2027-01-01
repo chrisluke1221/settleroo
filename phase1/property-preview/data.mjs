@@ -1,7 +1,8 @@
 // Read path only. No embeds, provider tokens, contact details or bill links.
 const columns={
   properties:'id,name,address,updated_at',
-  tenants:'id,name,room,status,property_id,move_in_date,move_out_date,updated_at',
+  tenants:'id,name,room,number_of_occupants,status,property_id,move_in_date,move_out_date,updated_at',
+  rent_rates:'id,tenant_id,amount_cents,frequency,effective_from,effective_to',
   bills:'id,property_id,bill_type,total_amount,billing_period_start,billing_period_end,due_date,status,needs_reissue',
   bill_splits:'id,bill_id,tenant_id,occupancy_days,number_of_occupants,percentage,owed_amount,amount_paid,carried_over_amount,carried_forward_into_split_id,status,paid_at,created_at'
 }

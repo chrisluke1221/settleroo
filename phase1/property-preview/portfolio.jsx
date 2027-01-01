@@ -1,13 +1,15 @@
 import React,{useState} from 'react'
 import {ArrowLeft,ArrowRight,ChevronRight,Building2,ShieldCheck,AlertCircle,Home,Flame,Zap,Wifi,Droplet,FileText} from 'lucide-react'
-import {Draft,Edit} from './controls'
+import Supplier from './Supplier'
+import {Payment,Tenancy} from './Tenancy'
+import {Draft,Edit,Workspace} from './controls'
 import {sum,summary,days} from './model.mjs'
 
 const money=n=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(n/100)
 const date=d=>d?new Date(d+'T00:00Z').toLocaleDateString('en-AU',{month:'short',year:'numeric',day:'numeric',timeZone:'UTC'}):'No due date'
 const monthName=m=>new Date(m+'-01T00:00Z').toLocaleDateString('en-AU',{month:'long',year:'numeric',timeZone:'UTC'})
 const period=b=>date(b.billing_period_start)+' – '+date(b.billing_period_end)
-const title=b=>b.bill_type[0].toUpperCase()+b.bill_type.slice(1)
+const title=b=>b.bill_type[0].toUpperCase()+b.bill_type.slice(1)+(b.supplier?' · '+b.supplier:'')
 const count=(n,word)=>n+' '+word+(n===1?'':'s')
 const former=(t,asOf)=>t.status==='former'||(t.move_out_date&&t.move_out_date<asOf)
 const timingText=t=>t.history.checked.length?t.history.late.length+' of '+t.history.checked.length:'Insufficient history'
@@ -48,6 +50,7 @@ function Ledger({rows,asOf,statement=false}){
       </div>
       <div className="right"><b>{money(r.remaining)} left</b><small>{money(r.owed)} original</small>
         {!r.forward&&r.remaining>0&&r.owed>r.remaining&&<small>{money(r.owed-r.remaining)} paid</small>}<Badge status={label}/></div>
+      {!statement&&<Payment row={r} today={asOf}/>}
       {statement&&<details className="span"><summary>How the charge was split</summary>
         <p>Household bill {money(b.total)} · Your share {money(r.owed-r.carry)}{r.carry>0?' plus '+money(r.carry)+' from earlier bills':''}.</p>
         {r.split.occupancy_days!=null&&r.split.percentage!=null&&<p>{count(r.split.occupancy_days,'day')} · {count(r.split.number_of_occupants,'occupant')} · {r.split.percentage}% recorded share</p>}
@@ -110,7 +113,8 @@ function Tenant({t,asOf,filter}){
     <div className="bar"><div><h1>{t.name}</h1><p>{t.property.name} · {t.room} · {former(t,asOf)?'Former tenant':'Tenant'}</p>
       <small>Moved in {date(t.move_in_date)}{t.move_out_date?' · Moved out '+date(t.move_out_date):''}</small><Edit table="tenants" row={t}/></div>
       <div><Badge status={t.status}/><Draft person={t} asOf={asOf}/></div></div>
-    <Totals rows={t.rows} asOf={asOf}/>
+    <Totals rows={t.rows} asOf={asOf} filterBy={set}/>
+    <Tenancy t={t} today={asOf}/>
     <article className="card"><h2>Payment history · last 12 months</h2>
       <p>{h.checked.length?<><b>{timingText(t)}</b> completed due dates marked paid late.</>:'No completed due dates with reliable timing.'} {count(h.open,'overdue date')} still open.</p>
       {!!h.late.length&&<p className="caution">{h.late.map(date).join(' · ')}</p>}
@@ -120,7 +124,7 @@ function Tenant({t,asOf,filter}){
       {['All','Owing','Overdue','Upcoming','No due date','Rent','Utilities'].map(k=><option key={k}>{k}</option>)}</select></div><Ledger {...{rows,asOf}}/></section>
   </>
 }
-function Bills({bills,heading}){
+function Bills({bills,heading,asOf}){
   return <section className="card"><h2>{heading}</h2>{!bills.length&&<p className="empty">No bills recorded.</p>}
     {bills.map(b=><details key={b.id} className="bill"><summary>
       <span className="record"><Icon type={b.bill_type}/><span><b>{title(b)}</b><small>{period(b)}</small><small>{b.due_date?'Due '+date(b.due_date):'No due date'}</small></span>
@@ -129,7 +133,7 @@ function Bills({bills,heading}){
       <span className="action">View shares</span></summary>
       {b.rows.length===0&&<p>No shares recorded.</p>}
       {b.rows.map(r=><div className="bar share" key={r.split.id}><b>{r.person.name}</b>
-        <span>{money(r.owed)} charged · {r.forward?'Carried forward':money(r.remaining)+' left'}</span></div>)}
+        <span>{money(r.owed)} charged · {r.forward?'Carried forward':money(r.remaining)+' left'}</span><Payment row={r} today={asOf}/></div>)}
     </details>)}
   </section>
 }
@@ -159,6 +163,7 @@ function Statements({property,months,month,select,asOf}){
   </>
 }
 export default function Portfolio({data,demo}){
+  const {trial}=React.useContext(Workspace)
   const [propertyId,setProperty]=useState(''),[section,view]=useState('Overview'),[selectedId,pick]=useState(null),[selectedMonth,setMonth]=useState('')
   const [filter,set]=useState('All'),[query,search]=useState('')
   function filterBy(choice){
@@ -187,7 +192,8 @@ export default function Portfolio({data,demo}){
     <div className="bar">
       {selected?<button onClick={()=>pick(null)}><ArrowLeft/> Back to {property?property.name:'portfolio'}</button>:
         property?<button onClick={()=>go()}><ArrowLeft/> All properties</button>:<p className="eyebrow">Your portfolio</p>}
-      <small>{demo?'Sample data · ':''}{date(asOf)} · Melbourne</small>
+      {WITH_INBOX&&<Supplier propertyId={propertyId} data={data} openStatements={(id,month)=>{go(id,'Statements');setMonth(month)}}/>}
+      <small>{trial?'Test copy · ':demo?'Sample data · ':''}{date(asOf)} · Melbourne</small>
     </div>
     {selected?<Tenant t={selected} asOf={asOf} filter={filter}/>:<>
       <div className="bar"><div className="name"><h1>{property?property.name:'Property overview'}</h1><p>{property?property.address:properties.length+(properties.length===1?' property':' properties')+' · '+count(people.length,'tenant')+' including former tenants'}</p>{property&&<Edit key={property.id} table="properties" row={property}/>}</div>
@@ -222,10 +228,10 @@ export default function Portfolio({data,demo}){
         })}</div></section>}
         {section==='Bills'&&<Bills bills={utilities} heading="Utility bills"/>}
         {section==='Statements'&&<Statements {...{property,months,month,asOf}} select={setMonth}/>}
-        {section==='Rent'&&<Bills bills={property.bills.filter(b=>b.bill_type==='rent')} heading="Rent history"/>}
+        {section==='Rent'&&<Bills bills={property.bills.filter(b=>b.bill_type==='rent')} heading="Rent history" asOf={asOf}/>}
       </>}
     </>}
-    <footer><ShieldCheck/> {demo?'Fictional example · No account connected':'Live records · Edits require confirmation. Emails and payments are off.'}</footer>
+    <footer><ShieldCheck/> {trial?'Test copy · Discard to return to live records':demo?'Fictional example · No account connected':'Live records · Edits require confirmation. Emails and payments are off.'}</footer>
   </main>
 }
 function monthNameOrEmpty(m){return m?monthName(m)+' utilities':'No utilities recorded yet'}

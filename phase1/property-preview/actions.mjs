@@ -59,7 +59,7 @@ export function message(person,asOf,month){
     const status=r.forward?'Moved to a later bill':!r.remaining?'Settled':money(r.remaining)+' remaining'
     const due=r.due?'Due '+date(r.due):'No due date recorded'
     const paid=r.owed-r.remaining
-    return [title(b)+' · '+date(b.billing_period_start)+' – '+date(b.billing_period_end),
+    return [title(b)+(b.supplier?' · '+b.supplier:'')+' · '+date(b.billing_period_start)+' – '+date(b.billing_period_end),
       'Your share '+money(r.owed-r.carry)+(r.carry?' + '+money(r.carry)+' carried in':'')+
       (paid>0&&!r.forward&&r.remaining?' · '+money(paid)+' paid':''),
       status+' · '+due].join('\n')
@@ -68,5 +68,5 @@ export function message(person,asOf,month){
     reminder?'A quick reminder about the overdue charges below.':'Here are your utility charges for periods ending in '+monthName(month)+'.',
     ...details,(reminder?'Overdue':'Remaining on this statement')+' as of '+date(asOf)+' · '+money(total)+' AUD',
     total?'If you’ve already paid, please let me know so I can check my records.':'Nothing to pay on this statement.'].join('\n\n')
-  return {subject,body,key:JSON.stringify([person.id,month||'overdue',rows.map(r=>r.split.id).sort()]),total:money(total),count:rows.length}
+  return {subject,body,property:property.id,month,key:JSON.stringify([person.id,month||'overdue',rows.map(r=>r.split.id).sort()]),total:money(total),count:rows.length}
 }

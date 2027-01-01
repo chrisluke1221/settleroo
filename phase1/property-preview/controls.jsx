@@ -5,7 +5,7 @@ import {fields,correction,limit,message} from './actions.mjs'
 
 export const Workspace=React.createContext(null)
 
-function Panel({title,close,children,busy=false}){
+export function Panel({title,close,children,busy=false}){
   const modal=useRef()
   useEffect(()=>{
     const dialog=modal.current

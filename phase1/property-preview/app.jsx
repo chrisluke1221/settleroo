@@ -6,7 +6,7 @@ import {Workspace} from './controls'
 import {persist,correction} from './actions.mjs'
 import {readPortfolio} from './data.mjs'
 import {portfolio} from './model.mjs'
-import {sample} from './examples.mjs'
+import {sample,rentExample} from './examples.mjs'
 import Portfolio from './portfolio'
 
 const base=SUPABASE_ORIGIN
@@ -70,7 +70,7 @@ function Login({demo}){
   return <main className="welcome">
     <section><p className="eyebrow">Landlord preview</p><h1>Who still owes you?</h1>
       <p className="lead">See unpaid rent and utilities across your properties. Check what’s late, what’s due next and what’s already covered.</p>
-      <div className="assure"><ShieldCheck/><div><b>You control every change</b><small>Review property and tenant edits before saving. Bills stay read-only and no messages are sent.</small></div></div>
+      <div className="assure"><ShieldCheck/><div><b>You control every change</b><small>Try payments, move-outs and rent changes on a temporary copy. Only confirmed name, address and room edits can update live records.</small></div></div>
     </section>
     <form className="card login" onSubmit={e=>{e.preventDefault();submit(verify?mode:mode==='password'||(!EMAIL_CODES&&!CALLBACKS)?'password':'send')}}>
       <h2>{fictional?'Try a sample code':verify?'Enter your code':mode==='link'?'Check your email':'Sign in to Settleroo'}</h2>
@@ -98,18 +98,30 @@ function Login({demo}){
 }
 
 function Manager({initial,session}){
-  const demo=!session
+  const [trial,test]=useState(false)
+  const demo=!session||trial
+  const [baseline,remember]=useState(initial)
   const [source,update]=useState(initial)
   const [inbox,setInbox]=useState(new Map())
-  const data=React.useMemo(()=>portfolio(source,demo?'2026-12-28':undefined),[source,demo])
+  const data=React.useMemo(()=>portfolio(source,!session?'2026-12-28':undefined),[source,session])
   async function save(table,row,patch){
     const changed=demo?correction(table,row,patch):await persist(session,base,PUBLIC_KEY,table,row,patch)
     update(prev=>({...prev,[table]:prev[table].map(x=>x.id===row.id?{...x,...changed}:x)}))
   }
+  function simulate(updateCopy){
+    if(!trial&&session){remember(source);test(true)}
+    update(updateCopy)
+  }
+  function reset(){
+    update(session?baseline:initial);test(false);setInbox(new Map())
+  }
   function deliver(draft){
     if(demo)setInbox(prev=>prev.has(draft.key)?prev:new Map(prev).set(draft.key,draft))
   }
-  return <Workspace.Provider value={{demo,save,inbox,deliver}}><Portfolio data={data} demo={demo}/></Workspace.Provider>
+  return <Workspace.Provider value={{demo,trial,source,save,inbox,deliver,simulate}}>
+    {trial&&<div className="trial bar" role="status"><b>Test copy · Changes stay in this tab. Nothing is saved to your account.</b><button onClick={reset}>Discard test changes</button></div>}
+    <Portfolio data={data} demo={demo}/>
+  </Workspace.Provider>
 }
 
 function Reader({session,version}){
@@ -127,28 +139,31 @@ function Reader({session,version}){
   if(!data)return <main role="status">Checking property balances…</main>
   return <Manager initial={data} session={session}/>
 }
+const rentWalkthrough=location.search==='?example=rent'
 function App(){
-  const [session,set]=useState(undefined),[demo,show]=useState(false),[version,refresh]=useState(0)
+  const [session,set]=useState(undefined),[demo,show]=useState(rentWalkthrough),[version,refresh]=useState(0)
   const [error,fail]=useState(callbackFailed?'Sign-in wasn’t completed. Please try again.':'')
   useEffect(()=>{
+    if(rentWalkthrough){set(null);return}
     const {data}=auth.onAuthStateChange((event,value)=>{set(value);if(value){show(false);fail('')}})
     const restore=e=>{if(e.persisted)location.reload()}
     window.addEventListener('pageshow',restore)
     return ()=>{data.subscription.unsubscribe();window.removeEventListener('pageshow',restore)}
   },[])
   async function exit(){
+    if(demo&&rentWalkthrough)return location.replace(location.origin+'/')
     if(demo)return show(false)
     try{const result=await auth.signOut({scope:'local'});if(result.error)throw result.error}
     catch{fail('Sign out failed. Reconnect and try again.')}
   }
   return <>
     <header><div className="wrap bar"><div className="brand"><i><Layers/></i> Settleroo</div>
-      <div className="tools"><small className="label"><Lock/>{demo?'Sample data':session?'Live records':'Preview'}</small>
+      <div className="tools"><small className="label"><Lock/>{demo?'Sample data':session?'Account preview':'Preview'}</small>
         {session&&<button onClick={()=>refresh(n=>n+1)}><RefreshCw/> Refresh</button>}
         {(demo||session)&&<button onClick={exit}><LogOut/>{demo?'Exit demo':'Sign out'}</button>}</div>
     </div></header>
     {error&&<p role="alert" className="warning wrap">{error}</p>}
-    {session===undefined?<main role="status">Checking sign-in…</main>:session?<Reader key={session.user.id+"-"+version} session={session} version={version}/>:demo?<Manager initial={sample()}/>:<Login demo={()=>show(true)}/>}
+    {session===undefined?<main role="status">Checking sign-in…</main>:session?<Reader key={session.user.id+"-"+version} session={session} version={version}/>:demo?<Manager initial={rentWalkthrough?rentExample():sample()}/>:<Login demo={()=>show(true)}/>}
   </>
 }
 createRoot(document.getElementById('root')).render(<App/>)

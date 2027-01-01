@@ -117,3 +117,50 @@ test('only reviewed display fields can change, owner and version required',async
  for(const result of [[],[{...row,name:'New',landlord_id:'two'}],[row,row],[row]])
    await assert.rejects(save('one',{name:'New'},()=>Response.json(result)))
 })
+
+import {receipt,periods,changeRate,departure,currentRate,firstOpenDate} from './tenancy.mjs'
+test('two identical rent balances, full & partial receipts settle the selected period only',()=>{
+ const s=sample()
+ const b=s.bills.find(b=>b.due_date==='2026-12-31')
+ const r=s.bill_splits.find(r=>r.bill_id===b.id)
+ r.owed_amount=b.total_amount=600
+ Object.assign(b,{billing_period_start:'2026-12-22',billing_period_end:'2027-01-04',due_date:'2027-01-04'})
+ s.bills.push({...b,id:'old',billing_period_start:'2026-12-08',billing_period_end:'2026-12-21',due_date:'2026-12-21'})
+ const old={...r,bill_id:'old',id:'old-share',created_at:'2026-12-08T02:00Z'}
+ s.bill_splits.push(old)
+ const person=()=>run(s).people.find(p=>p.id==='Kit')
+ const owed=()=>person().rows.find(x=>x.split.id==='old-share')
+ assert.equal(person().outstanding,120000)
+ assert.throws(()=>receipt(owed(),'601','2026-12-21','2026-12-28'))
+ assert.throws(()=>receipt(owed(),'600','2027-01-01','2026-12-28'))
+ Object.assign(old,receipt(owed(),'200','2026-12-20','2026-12-28'))
+ assert.equal(person().overdue,40000)
+ Object.assign(old,receipt(owed(),'400','2026-12-21','2026-12-28'))
+ assert.equal(person().overdue,0)
+ assert.equal(person().outstanding,60000)
+ assert.equal(owed().paid,'2026-12-21')
+ assert.equal(person().history.late.length,0)
+ assert.throws(()=>receipt(owed(),'400','2026-12-21','2026-12-28'))
+})
+test('monthly change starts after issued periods, handles a short first month, then leap February',()=>{
+ const t=run().people.find(p=>p.id==='Kit')
+ const day='2026-12-28'
+ assert.equal(firstOpenDate(t,day),day)
+ const form={frequency:'monthly',amount:'350',from:'2028-01-29'}
+ const rates=changeRate(t,day,form)
+ assert.equal(currentRate({...t,rates},day).frequency,'fortnightly')
+ assert.equal(rates[0].effective_to,'2028-01-28')
+ assert.deepEqual(periods(rates,form.from).map(p=>p.totalCents),[15000,145000,155000])
+ assert.throws(()=>changeRate(t,day,{...form,from:'2026-12-20'}))
+ assert.throws(()=>changeRate({...t,rates},day,form))
+ assert.equal(periods(rates,'2028-01-29','2028-01-30')[0].totalCents,10000)
+})
+test('moving out preserves prior charges and flags rent after departure',()=>{
+ const t=run().people.find(p=>p.id==='Kit')
+ const {affected,rates}=departure(t,'2026-12-25','2026-12-28')
+ assert.equal(affected.length,1)
+ assert.equal(rates[0].effective_to,'2026-12-25')
+ assert.equal(t.rows[0].remaining,26000)
+ assert.throws(()=>departure(t,'2026-12-31','2026-12-28'))
+ assert.throws(()=>departure(t,'2025-12-31','2026-12-28'))
+})

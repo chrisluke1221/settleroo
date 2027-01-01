@@ -194,3 +194,14 @@ dialog h2{margin:0}
 .totals button strong{font-weight:700}
 .reset{margin-top:10px;padding:0 12px;border-radius:10px;background:var(--soft)}
 .totals button:first-child{padding-left:0}
+.pay{margin-top:9px;text-align:left}
+.pay .btn-secondary{color:var(--sea);font-size:.87rem;min-height:40px;padding:7px 12px}
+.rent-plan h2 svg{vertical-align:-1px;margin-right:4px;color:var(--sea)}
+.rent-plan .btn-secondary,.rent-plan a{color:var(--sea)}
+.rent-plan .note{margin-top:16px}
+.rent-plan a{display:inline-block;padding:12px 0}
+.rent-plan .warning{margin-top:14px}
+.rent-plan select{max-width:none;width:100%}
+.trial{background:#fff4d8;padding:12px 4%;color:#75380c;position:sticky;top:0;z-index:4}
+.trial button{color:inherit;background:white}
+@media(max-width:540px){.pay{grid-column:1/-1}.pay button{width:100%}.trial{position:static}.rent-plan .tools{width:100%}}
