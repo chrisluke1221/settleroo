@@ -6,7 +6,7 @@ import { computeRentForPeriod, ratesOverlap, findOverlappingRate } from '../lib/
 import {
   earliestGenerationMonthForProperty,
   buildGenerationPeriods,
-  buildSteppedPeriods,
+  buildDatedPeriods,
   nextPerTenantRentStartDate,
 } from '../lib/rentGeneration';
 import { formatLocalDate, todayLocal } from '../lib/dates';
@@ -962,12 +962,8 @@ export const PropertyProvider = ({ children }) => {
       }
     }
 
-    // Current rate's frequency decides whether there's anything to
-    // regenerate here at all — a tenant back on 'monthly' is covered by
-    // the ordinary shared-bill sweep on the next refresh, not this path.
-    const currentRate = rentRates.find((r) => r.tenant_id === tenantId && !r.effective_to);
-    const stepDays = currentRate?.frequency === 'weekly' ? 7 : currentRate?.frequency === 'fortnightly' ? 14 : null;
-    if (!stepDays) {
+    const rates = rentRates.filter(r => r.tenant_id === tenantId);
+    if (!rates.some(r => r.frequency !== 'monthly')) {
       await refresh();
       return;
     }
@@ -990,7 +986,7 @@ export const PropertyProvider = ({ children }) => {
       return;
     }
 
-    const periods = buildSteppedPeriods(resumeFrom, todayStr, stepDays);
+    const periods = buildDatedPeriods(resumeFrom, todayStr, rates, tenant.move_out_date);
     for (const period of periods) {
       const charges = buildRentCharges([tenant], rentRates, period.start, period.end);
       if (charges.length === 0) continue;
@@ -1185,17 +1181,12 @@ export const PropertyProvider = ({ children }) => {
       const propertyTenants = tenantsList.filter((t) => t.property_id === property.id && t.status !== 'former');
       if (propertyTenants.length === 0) continue;
 
-      // 2026-08-17 (Chris's call): a tenant currently on 'weekly' or
-      // 'fortnightly' billing gets their own bills on that cadence instead
-      // of sharing the property-wide monthly bill everyone else gets.
-      // Cadence is read from each tenant's current (open-ended) rate —
-      // a tenant with no open rate, or one on 'monthly', stays on the
-      // existing shared path unchanged.
-      const currentRateFor = (tenantId) => ratesList.find((r) => r.tenant_id === tenantId && !r.effective_to);
-      const perTenantCadenceTenants = propertyTenants.filter((t) => {
-        const freq = currentRateFor(t.id)?.frequency;
-        return freq === 'weekly' || freq === 'fortnightly';
-      });
+      // Keep tenants with stepped history on their own timeline, even
+      // when their next rate is monthly. Never rebill a shared period.
+      const existingBills = billsList;
+      const perTenantCadenceTenants = propertyTenants.filter(t =>
+        ratesList.some(r => r.tenant_id === t.id && r.frequency !== 'monthly') ||
+        existingBills.some(b => b.tenant_id === t.id && b.bill_type === 'rent'));
       const monthlyTenants = propertyTenants.filter((t) => !perTenantCadenceTenants.includes(t));
 
       // ── Shared monthly path (unchanged behaviour for monthly tenants) ──
@@ -1252,7 +1243,7 @@ export const PropertyProvider = ({ children }) => {
 
       // ── Per-tenant weekly/fortnightly path ──
       for (const tenant of perTenantCadenceTenants) {
-        const stepDays = currentRateFor(tenant.id).frequency === 'weekly' ? 7 : 14;
+        const rates = ratesList.filter(r => r.tenant_id === tenant.id);
 
         // Resume from the day after the most recent bill that already
         // covers this tenant (shared or per-tenant) — guarantees no
@@ -1275,7 +1266,7 @@ export const PropertyProvider = ({ children }) => {
         const resumeFrom = nextPerTenantRentStartDate(tenant.move_in_date, existingEnds);
         if (resumeFrom > todayStr) continue; // nothing due yet
 
-        const periods = buildSteppedPeriods(resumeFrom, todayStr, stepDays);
+        const periods = buildDatedPeriods(resumeFrom, todayStr, rates, tenant.move_out_date);
 
         for (const period of periods) {
           const alreadyExists = billsList.some(

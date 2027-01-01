@@ -9,7 +9,10 @@ const codes=process.env.PREVIEW_EMAIL_CODES==='yes'
 fs.rmSync(out,{recursive:true,force:true})
 fs.mkdirSync(out,{recursive:true})
 require('esbuild').buildSync({entryPoints:[path.resolve(__dirname,'app.jsx')],outfile:out+'/preview.js',bundle:true,minify:true,
-  define:{WITH_INBOX:JSON.stringify(inbox),SUPABASE_ORIGIN:JSON.stringify(base),PUBLIC_KEY:JSON.stringify(key),CALLBACKS:JSON.stringify(callbacks),EMAIL_CODES:JSON.stringify(codes),'process.env.NODE_ENV':'"production"'}})
+  define:{INTEGRATED:JSON.stringify(process.env.PROPERTY_INTEGRATED==='yes'),
+    MAIL_READY:JSON.stringify(process.env.WORKSPACE_MAIL==='yes'),
+    INBOUND:JSON.stringify(/^[a-z0-9.-]+$/.test(process.env.WORKSPACE_INBOUND||'')?process.env.WORKSPACE_INBOUND:''),
+    WITH_INBOX:JSON.stringify(inbox),SUPABASE_ORIGIN:JSON.stringify(base),PUBLIC_KEY:JSON.stringify(key),CALLBACKS:JSON.stringify(callbacks),EMAIL_CODES:JSON.stringify(codes),'process.env.NODE_ENV':'"production"'}})
 fs.copyFileSync(__dirname+'/preview.css',out+'/preview.css')
 if(inbox)fs.cpSync(__dirname+'/../public/bill-reader',out+'/bill-reader',{recursive:true})
 const fonts=__dirname+'/../node_modules/@fontsource-variable/dm-sans/'

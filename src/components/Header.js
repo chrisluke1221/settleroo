@@ -48,7 +48,7 @@ const Header = () => {
     ? [
         ...loggedInNavItems,
         ...(process.env.REACT_APP_SETTLEROO_COMBINED === 'yes'
-          ? [{ name: 'Practice', href: '/#/practice' }] : []),
+          ? [{ name: 'Bills & balances', href: '/workspace/' }, { name: 'Practice', href: '/#/practice' }] : []),
         ...(isOperator
           ? [{ name: 'Founder', to: '/operator', icon: ShieldCheck }]
           : []),

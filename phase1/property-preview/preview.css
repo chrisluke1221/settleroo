@@ -205,3 +205,6 @@ dialog h2{margin:0}
 .trial{background:#fff4d8;padding:12px 4%;color:#75380c;position:sticky;top:0;z-index:4}
 .trial button{color:inherit;background:white}
 @media(max-width:540px){.pay{grid-column:1/-1}.pay button{width:100%}.trial{position:static}.rent-plan .tools{width:100%}}
+header a,main a{color:var(--sea);font-weight:700;text-decoration:none;padding:10px 4px}
+header a:hover,main a:hover{text-decoration:underline}
+dialog b{overflow-wrap:anywhere}

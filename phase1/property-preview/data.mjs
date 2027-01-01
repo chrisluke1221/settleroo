@@ -6,15 +6,18 @@ const columns={
   bills:'id,property_id,bill_type,total_amount,billing_period_start,billing_period_end,due_date,status,needs_reissue',
   bill_splits:'id,bill_id,tenant_id,occupancy_days,number_of_occupants,percentage,owed_amount,amount_paid,carried_over_amount,carried_forward_into_split_id,status,paid_at,created_at'
 }
-export async function readPortfolio(session,base,publicKey,signal,request=fetch) {
+export async function readPortfolio(session,base,publicKey,signal,request=fetch,integrated=false) {
   if(!session?.user?.id||!session.access_token)throw Error('Sign in first')
   const owner=session.user.id
+  const fields=integrated?{...columns,bills:columns.bills+',bill_types',
+    workspace_imports:'id,supplier,fingerprint,debit_date,provider_due,issue_date',
+    workspace_statements:'id,tenant_id,property_id,period,accepted_at'}:columns
   async function load(table) {
     const result=[],ids=new Set()
     let count
     do {
       const url=new URL('/rest/v1/'+table,base)
-      url.search=new URLSearchParams({select:columns[table]+',landlord_id',landlord_id:'eq.'+owner,
+      url.search=new URLSearchParams({select:fields[table]+',landlord_id',landlord_id:'eq.'+owner,
         order:'id.asc',limit:500,offset:result.length})
       const response=await request(url.href,{method:'GET',credentials:'omit',cache:'no-store',redirect:'error',signal,
         headers:{apikey:publicKey,Authorization:'Bearer '+session.access_token,Prefer:'count=exact'}})
@@ -33,5 +36,13 @@ export async function readPortfolio(session,base,publicKey,signal,request=fetch)
     }while(result.length<count)
     return [table,result]
   }
-  return Object.fromEntries(await Promise.all(Object.keys(columns).map(load)))
+  const source=Object.fromEntries(await Promise.all(Object.keys(fields).map(load)))
+  if(integrated){
+    const imports=new Map(source.workspace_imports.map(r=>[r.id,r]))
+    for(const b of source.bills){
+      const row=imports.get(b.id)
+      if(row)Object.assign(b,{supplier:row.supplier,digest:row.fingerprint})
+    }
+  }
+  return source
 }

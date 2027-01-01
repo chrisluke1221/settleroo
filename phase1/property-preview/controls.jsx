@@ -78,7 +78,7 @@ export function Edit({table,row}){
 }
 
 export function Draft({person,asOf,month}){
-  const {demo,inbox,deliver}=useContext(Workspace)
+  const {demo,inbox,deliver,live}=useContext(Workspace)
   const [open,show]=useState(false),[approved,approve]=useState(false),[copy,status]=useState('')
   const draft=message(person,asOf,month)
   if(!draft)return null
@@ -111,12 +111,39 @@ export function Draft({person,asOf,month}){
             I checked the recipient, amounts and dates.</label>
           <button className="btn-primary" disabled={!approved} onClick={()=>{if(approved)deliver(draft)}}>Simulate sending one {type} <ArrowRight/></button>
           <small>Delivered to this demo only. No email leaves Settleroo.</small>
-        </div>:<>
+        </div>:live&&MAIL_READY&&month?<StatementDelivery person={person} month={month}/>:<>
           <p className="note">Draft only. Check the recipient and recent payments before sharing. Automatic delivery is off.</p>
           <div className="bar"><button onClick={()=>window.print()}><Printer/> Print / Save PDF</button>
             <button className="btn-primary" onClick={copyDraft}><Copy/> Copy draft</button></div>
           {copy&&<p role="status">{copy}</p>}
         </>}
     </Panel>}
+  </div>
+}
+
+function StatementDelivery({person,month}){
+  const {api,commit,source}=useContext(Workspace)
+  const [review,set]=useState(null),[ready,approve]=useState(false),[busy,wait]=useState(false),[error,fail]=useState('')
+  const saved=source.workspace_statements?.find(x=>x.tenant_id===person.id&&x.period.startsWith(month))
+  const params={tenant:person.id,property:person.property_id,month}
+  async function submit(){
+    if(busy)return
+    wait(true)
+    try{
+      if(!review)set(await api.action('statement',params))
+      else if(ready)await commit('send',{...params,confirmed:true,review})
+    }catch{fail(review?'Delivery unconfirmed. Check the provider and refresh. Do not resend.':'Check the tenant email, balance and previous deliveries.')}
+    finally{wait(false)}
+  }
+  if(saved)return <p className="note">{saved.accepted_at?'Accepted by the email provider.':'Submission recorded. Check provider status before taking further action.'}</p>
+  if(error)return <p className="warning" role="alert">{error}</p>
+  return <div className="editor">
+    {review&&<>
+      <b>Send only to {review.to}</b><h3>{review.subject}</h3><div className="body">{review.text}</div>
+      <label className="approval"><input type="checkbox" checked={ready} onChange={e=>approve(e.target.checked)}/>
+        I checked this recipient and each charge. Send one email and lock these bills.</label>
+    </>}
+    <button className="btn-primary" disabled={busy||!!review&&!ready} onClick={submit}>
+      {busy?'Please wait…':review?'Confirm and email tenant':'Check recipient and final email'}</button>
   </div>
 }

@@ -164,3 +164,12 @@ test('moving out preserves prior charges and flags rent after departure',()=>{
  assert.throws(()=>departure(t,'2026-12-31','2026-12-28'))
  assert.throws(()=>departure(t,'2025-12-31','2026-12-28'))
 })
+
+test('former status survives the separate payment status summary on the move-out day',()=>{
+  const s=sample()
+  s.tenants[0].status='former'
+  s.tenants[0].move_out_date='2026-12-28'
+  const t=run(s).people.find(t=>t.id==='Alex')
+  assert.equal(t.tenancyStatus,'former')
+  assert.equal(t.status,'Overdue')
+})

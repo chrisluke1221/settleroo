@@ -53,7 +53,7 @@ export function portfolio(source,asOf=today()) {
     const property=properties.get(t.property_id)
     if(!property) throw Error('Incomplete property')
     const rates=(source.rent_rates||[]).filter(r=>r.tenant_id===t.id).sort((a,b)=>a.effective_from.localeCompare(b.effective_from))
-    const person={...t,property,rows:[],rates}
+    const person={...t,tenancyStatus:t.status,property,rows:[],rates}
     tenants.set(t.id,person)
     property.people.push(person)
   }

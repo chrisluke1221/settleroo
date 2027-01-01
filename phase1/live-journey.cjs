@@ -17,10 +17,11 @@ const wait=ms=>new Promise(done=>setTimeout(done,ms))
 const errors=[]
 function open(path,storage={},fixtures=ledger){
   const home=path==='/'||path.startsWith('/#')
-  const html=read(home?'index.html':'existing.html')
+  const workspace=path==='/workspace/'
+  const html=read(workspace?'workspace/index.html':home?'index.html':'existing.html')
   const console=new VirtualConsole()
   console.on('jsdomError',e=>{if(!/Not implemented: navigation/.test(e.message))errors.push(e.message)})
-  const w=new JSDOM(html,{url:origin+path,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console}).window
+  const w=new JSDOM(html,{url:(workspace?'https://settleroo.netlify.app':origin)+path,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console}).window
   const doc=w.document
   Object.assign(w,{TextEncoder,TextDecoder,Headers,Request,Response,AbortController,AbortSignal,structuredClone,scrollTo(){}})
   Object.defineProperty(w,'crypto',{value:globalThis.crypto})
@@ -42,12 +43,28 @@ function open(path,storage={},fixtures=ledger){
     if(route==='/api/feedback')return Response.json({founder:true,enrolled:true})
     if(route==='/api/founder')return Response.json({entries:[],counts:[1,1],volunteers:[],total:0})
     if(route==='/api/workspace')return Response.json({invite:true})
+    if(workspace){
+      const table=route.split('/').pop()
+      if(route==='/rest/v1/rpc/workspace_tenancy'){
+        const {p}=JSON.parse(opts.body)
+        assert.equal(p.action,'payment')
+        assert.equal(p.cents,3200)
+        assert.equal(p.confirmed,true)
+        fixtures.bill_splits[0].status='paid'
+        fixtures.bill_splits[0].amount_paid=42
+        return Response.json(tenant.id)
+      }
+      assert.equal(opts.method,'GET')
+      assert.equal(new URL(input).searchParams.get('landlord_id'),'eq.'+owner.id)
+      const rows=fixtures[table].map(row=>({...row,landlord_id:owner.id,updated_at:'2027-01-01T00:00:00Z'}))
+      return Response.json(rows,{headers:{'Content-Range':'*/'+rows.length}})
+    }
     const table=route.split('/').pop()
     if(Object.hasOwn(fixtures,table)&&(opts.method||'GET')==='GET')return Response.json(fixtures[table])
     errors.push('Unexpected request '+route)
     return Response.json({error:'Unexpected request'},{status:400})
   }
-  const js=home?'app.js':html.match(/src="\/(static\/js\/main\.[a-z0-9]+\.js)"/)[1]
+  const js=workspace?'workspace/preview.js':home?'app.js':html.match(/src="\/(static\/js\/main\.[a-z0-9]+\.js)"/)[1]
   w.eval(read(js))
   async function find(selector,text=''){
     for(let n=0;n<130;n++){
@@ -93,6 +110,29 @@ async function test(){
   await dashboard.find('article',property.name)
   await dashboard.find('.live-totals','$32.00')
   assert.equal(dashboard.doc.querySelector('.needs-review'),null)
+  assert.equal((await dashboard.find('a','Bills & balances')).pathname,'/workspace/')
+  const workspace=open('/workspace/',storage,{...ledger,bills:[{...bill,bill_type:'rent'}],bill_splits:[{...split}],
+    workspace_imports:[],workspace_statements:[]})
+  try{
+    await workspace.find('h1','Property overview')
+    await workspace.find('button','Supplier inbox')
+    assert.equal(workspace.calls.length,7)
+    const click=async text=>(await workspace.find('button',text)).click()
+    workspace.w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+    workspace.w.HTMLDialogElement.prototype.close=function(){this.open=false}
+    await click('Example Resident')
+    await click('Record payment')
+    await click('Use today')
+    await wait(30)
+    await click('Review payment')
+    await workspace.find('button','Confirm live update')
+    assert.equal(workspace.calls.length,7)
+    await click('Confirm live update')
+    await workspace.find('.record','Paid')
+    assert.equal(workspace.calls.filter(x=>x.includes('/rpc/')).length,1)
+    assert.equal(workspace.calls.length,15)
+    console.log('PASS workspace shared login, seven scoped reads, reviewed payment only, ledger refresh')
+  }finally{workspace.close()}
   const incomplete=open('/dashboard',storage,{...ledger,bill_splits:[]})
   await incomplete.find('aside','No shares recorded')
   assert.equal((await incomplete.find('aside a','gas')).search,'?tab=utilities')

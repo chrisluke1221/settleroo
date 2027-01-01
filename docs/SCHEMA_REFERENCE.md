@@ -213,3 +213,13 @@ Applied 20261226090000_beta_research.sql. Only the private settleroo_phase1 sche
 - responses stores a generated UUID, workspace author, allowlisted topic and stage, optional answer and rating, limited free text, creation time and review status. Author is excluded from dashboard results.
 - research_choices stores one row per participant with dismissed prompts, permission timestamp, consent version and verified email only following affirmative consent. Withdrawal clears those contact fields. Emails that no longer match the verified account are excluded from the list.
 - public.settleroo_beta_research(text,jsonb) requires the same authenticated deployment credential as beta storage. Its caller identity and contact address come from the database. Deleting or revoking a beta workspace removes choices and responses via clear_research. Before a new environment is enabled, an operator must set the single founder UID after verifying ownership.
+
+## 2027-01-01 · Property workspace
+
+Applied 20270101090000_beta_workspace.sql to the linked project. Four new tables use row-level security and deny anonymous reads.
+
+- utility_inboxes maps a property to one generated address key. Activation and draft review use check_entitlement('email_ingestion'). The service-only resolve_utility_inbox looks up provisioned routes. No AI provider is active.
+- utility_drafts stores message ID, fingerprint, optional invoice digest, reduced summary, received time and pending, claimed or archived state. Only the service inserts. A reviewed bill claims its draft atomically.
+- workspace_imports uses the bill UUID as id, plus landlord_id, supplier, optional fingerprint and dates debit_date, provider_due and issue_date. The linked bills table also has a bill_types text array. New single utilities require that array as well as bill_type.
+- workspace_statements stores a single tenant, property, landlord, first day of month, reviewed lines, created_at, optional provider_id and accepted_at. A reservation without acceptance needs reconciliation. Do not resend automatically.
+- Authenticated workspace_issue and workspace_tenancy run as the caller. Owner-scoped workspace_statement previews or freezes the server composition. Only the service can record provider acceptance via workspace_accepted. No new policies or columns on existing tables.

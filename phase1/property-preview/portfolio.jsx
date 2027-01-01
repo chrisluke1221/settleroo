@@ -11,7 +11,7 @@ const monthName=m=>new Date(m+'-01T00:00Z').toLocaleDateString('en-AU',{month:'l
 const period=b=>date(b.billing_period_start)+' – '+date(b.billing_period_end)
 const title=b=>b.bill_type[0].toUpperCase()+b.bill_type.slice(1)+(b.supplier?' · '+b.supplier:'')
 const count=(n,word)=>n+' '+word+(n===1?'':'s')
-const former=(t,asOf)=>t.status==='former'||(t.move_out_date&&t.move_out_date<asOf)
+const former=(t,asOf)=>(t.tenancyStatus||t.status)==='former'||(t.move_out_date&&t.move_out_date<asOf)
 const timingText=t=>t.history.checked.length?t.history.late.length+' of '+t.history.checked.length:'Insufficient history'
 function Badge({status}){
   const css=status==='Overdue'?'red':status==='Paid up'||status==='Paid'?'green':status==='Upcoming'?'blue':'neutral'
@@ -150,7 +150,7 @@ function Statements({property,months,month,select,asOf}){
       <section className="card"><h2>Tenants</h2>
         {groups.map(g=><button className="bar pick" key={g.person.id} aria-pressed={group.person.id===g.person.id} onClick={()=>pick(g.person.id)}>
           <div><b>{g.person.name}</b><small>{g.person.room}</small></div><b>{money(summary(g.rows).outstanding)} left</b></button>)}
-        <small className="note">Each person gets a separate draft. Delivery is off.</small>
+        <small className="note">Each tenant gets a separate statement. Review before sharing.</small>
       </section>
       <section className="card"><p className="eyebrow">Tenant preview · {monthName(month)}</p>
         <h2>{group.person.name} · {group.person.room}</h2><p>{property.address}</p>
@@ -207,7 +207,7 @@ export default function Portfolio({data,demo}){
         <p>Balances use recorded shares only. Verify these bills before collecting payment.</p>
         {issues.map(({p,b})=><button key={b.id} onClick={()=>go(p.id,b.bill_type==='rent'?'Rent':'Bills')}>{p.name} · {title(b)} · {period(b)} · {money(b.total)} · {b.rows.length?'Review shares':'No shares recorded'} <ChevronRight/></button>)}
       </section>}
-      {!properties.length?<article className="card"><h2>No properties found</h2><p>Check that you signed in with the account you use for Settleroo.</p></article>:<>
+      {!properties.length?<article className="card"><h2>No properties found</h2><p>Check that you signed in with the account you use for Settleroo.</p>{!demo&&<a href="/properties">Set up a property →</a>}</article>:<>
         {section==='Overview'&&<>
           <Totals rows={entries} asOf={asOf} filterBy={filterBy}/>
           {property&&<section className="banner">
@@ -231,7 +231,7 @@ export default function Portfolio({data,demo}){
         {section==='Rent'&&<Bills bills={property.bills.filter(b=>b.bill_type==='rent')} heading="Rent history" asOf={asOf}/>}
       </>}
     </>}
-    <footer><ShieldCheck/> {trial?'Test copy · Discard to return to live records':demo?'Fictional example · No account connected':'Live records · Edits require confirmation. Emails and payments are off.'}</footer>
+    <footer><ShieldCheck/> {trial?'Test copy · Discard to return to live records':demo?'Fictional example · No account connected':'Live records · Review changes before confirming.'}</footer>
   </main>
 }
 function monthNameOrEmpty(m){return m?monthName(m)+' utilities':'No utilities recorded yet'}

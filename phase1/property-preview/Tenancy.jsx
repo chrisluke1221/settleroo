@@ -1,16 +1,27 @@
 import React,{useContext,useState} from 'react'
 import {CalendarDays,ArrowRight} from 'lucide-react'
+import {changeRequest} from './live.mjs'
 import {Workspace,Panel} from './controls'
 import {currency,showDate,currentRate,firstOpenDate,changeRate,periods,departure,receipt,dollars} from './tenancy.mjs'
 
 function Review({t,mode,row,today,close}){
-  const {simulate,demo}=useContext(Workspace)
+  const [saving,wait]=useState(false)
+  const {simulate,demo,live,commit}=useContext(Workspace)
   const current=currentRate(t,today)
   const earliest=firstOpenDate(t,today)
   const [form,set]=useState({from:earliest,frequency:current?.frequency||'weekly',
     amount:row?(row.remaining/100).toFixed(2):current?(current.amount_cents/100).toFixed(2):'',day:''})
   const [step,review]=useState(null),[error,fail]=useState('')
   const field=key=>({required:true,value:form[key],onChange:e=>{set({...form,[key]:e.target.value});fail('')}})
+  async function submit(){
+    if(!live){simulate(step.apply);close();return}
+    wait(true)
+    try{
+      await commit('tenancy',changeRequest(t,mode,row,form,mode==='move-out'?undefined:dollars(form.amount)))
+      close()
+    }catch{fail('Save unconfirmed. Refresh before retrying.')}
+    finally{wait(false)}
+  }
   function prepare(e){
     e.preventDefault()
     try{
@@ -31,7 +42,7 @@ function Review({t,mode,row,today,close}){
       }
     }catch(err){fail(err.message)}
   }
-  return <Panel title={row?'Record rent payment':mode==='schedule'?'Change rent schedule':'Record move-out'} close={close}>
+  return <Panel busy={saving} title={row?'Record rent payment':mode==='schedule'?'Change rent schedule':'Record move-out'} close={close}>
     <p>{t.name} · {t.property.name} · {t.room}</p>
     {row&&<div className="note"><b>{showDate(row.bill.billing_period_start)} – {showDate(row.bill.billing_period_end)}</b>
       <small>{currency(row.owed)} original · {currency(row.owed-row.remaining)} paid · {currency(row.remaining)} left</small></div>}
@@ -59,10 +70,10 @@ function Review({t,mode,row,today,close}){
       </div>)}</div>}
       {!!step.affected?.length&&<div className="warning">Check {step.affected.length} existing charge(s) covering days after move-out. They won’t be changed.
         {step.affected.map(r=><small key={r.split.id}>{r.bill.bill_type} · through {showDate(r.bill.billing_period_end)}</small>)}</div>}
-      <div className="bar"><button onClick={()=>review(null)}>Back</button>
-        <button className="btn-primary" onClick={()=>{simulate(step.apply);close()}}>Apply to test copy</button></div>
+      {error&&<p role="alert" className="warning">{error}</p>}<div className="bar"><button disabled={saving} onClick={()=>review(null)}>Back</button>
+        <button className="btn-primary" disabled={saving||!!error} onClick={submit}>{saving?'Saving…':live?'Confirm live update':'Apply to test copy'}</button></div>
     </div>}
-    <small className="note">{demo?'Test only.':'This tests a temporary copy of your account.'} No live changes, transfers or emails.</small>
+    {live?<small className="warning">Confirmation updates your live account. No email or transfer will be sent here.</small>:<small className="note">{demo?'Test only.':'This tests a temporary copy of your account.'} No live changes, transfers or emails.</small>}
   </Panel>
 }
 
@@ -74,10 +85,10 @@ export function Payment({row,today}){
 }
 
 export function Tenancy({t,today}){
-  const {demo,trial}=useContext(Workspace)
+  const {demo,trial,live}=useContext(Workspace)
   const [mode,show]=useState('')
   const rate=currentRate(t,today)
-  const former=t.status==='former'||(t.move_out_date&&t.move_out_date<today)
+  const former=(t.tenancyStatus||t.status)==='former'||(t.move_out_date&&t.move_out_date<today)
   const planned=t.rates.find(r=>r.effective_from>today)
   const affected=t.move_out_date&&t.rows.some(r=>r.bill.billing_period_end>t.move_out_date)
   return <section className="card rent-plan">
@@ -92,7 +103,7 @@ export function Tenancy({t,today}){
     {!!t.rates.length&&<details className="note"><summary>Rent history and scheduled changes</summary>
       {t.rates.map(r=><div className="bar note" key={r.effective_from}><small>{showDate(r.effective_from)} – {r.effective_to?showDate(r.effective_to):'ongoing'}</small><b>{currency(r.amount_cents)}/week · {r.frequency}</b></div>)}
     </details>}
-    {(!demo||trial)&&<details className="note"><summary>How do I update my live records?</summary>
+    {!live&&(!demo||trial)&&<details className="note"><summary>How do I update my live records?</summary>
       <p>This preview tests rent, receipts and move-outs on a copy. In production use Record payment next to the correct rent period, or Edit tenant details for a move-out or a frequency change starting today.</p>
       <p>Opening production can generate rent and send scheduled emails. Occupancy edits can recalculate unlocked bills. Check your dates first.</p>
       <a href={'https://settleroo.netlify.app/properties/'+encodeURIComponent(t.property_id)+'/tenants/'+encodeURIComponent(t.id)} target="_blank" rel="noreferrer">Open live tenant record ↗</a>

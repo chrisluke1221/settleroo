@@ -95,3 +95,23 @@ export const nextPerTenantRentStartDate = (tenantMoveInDate, existingRentBilling
   const resumeDate = addDays(latestEnd, 1);
   return resumeDate > tenantMoveInDate ? resumeDate : tenantMoveInDate;
 };
+
+// A future change must not move a previous billing boundary. Use the rate
+// covering each period, including the first short month after a cadence change.
+export const buildDatedPeriods = (start, through, rates, departure) => {
+  const periods = [];
+  for (const rate of [...rates].sort((a, b) => a.effective_from.localeCompare(b.effective_from))) {
+    let cursor = start > rate.effective_from ? start : rate.effective_from;
+    const last = [departure, rate.effective_to].filter(Boolean).sort()[0];
+    while (cursor <= through && (!last || cursor <= last)) {
+      const [year, month] = cursor.split('-').map(Number);
+      const limit = rate.frequency === 'monthly'
+        ? formatLocalDate(new Date(year, month, 0))
+        : addDays(cursor, rate.frequency === 'weekly' ? 6 : 13);
+      const end = last && last < limit ? last : limit;
+      periods.push({ start: cursor, end });
+      cursor = addDays(end, 1);
+    }
+  }
+  return periods;
+};

@@ -19,7 +19,7 @@ export function changeRate(t,today,form){
   const {frequency,from,amount}=form
   if(!['weekly','fortnightly','monthly'].includes(frequency))throw Error('Select a rent frequency.')
   if(!valid(from)||from<firstOpenDate(t,today))throw Error('Choose an unbilled date on or after the earliest date shown.')
-  if(t.status==='former'||(t.move_out_date&&from>t.move_out_date))throw Error('The new schedule would start after this tenancy ended.')
+  if((t.tenancyStatus||t.status)==='former'||(t.move_out_date&&from>t.move_out_date))throw Error('The new schedule would start after this tenancy ended.')
   if(t.rates.some(r=>r.effective_from>=from))throw Error('A rate already starts on or after this date. Check the history first.')
   const amount_cents=dollars(amount)
   const current=currentRate(t,from)

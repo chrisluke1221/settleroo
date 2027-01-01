@@ -7,11 +7,15 @@ import {persist,correction} from './actions.mjs'
 import {readPortfolio} from './data.mjs'
 import {portfolio} from './model.mjs'
 import {sample,rentExample} from './examples.mjs'
+import {gateway} from './live.mjs'
 import Portfolio from './portfolio'
 
 const base=SUPABASE_ORIGIN
+const production=INTEGRATED&&location.origin==='https://settleroo.netlify.app'
+const example=new URLSearchParams(location.search).get('example')
+const sampleOnly=INTEGRATED&&(!production||example==='bills'||example==='rent')
 const client=createClient(base,PUBLIC_KEY,{
-  auth:{flowType:'pkce',storageKey:'settleroo-read-only',detectSessionInUrl:CALLBACKS},
+  auth:{flowType:'pkce',...(INTEGRATED?{}:{storageKey:'settleroo-read-only'}),persistSession:!sampleOnly,autoRefreshToken:!sampleOnly,detectSessionInUrl:CALLBACKS},
   global:{fetch:(path,options)=>{
     const url=new URL(path)
     if(url.origin!==base||!['/auth/v1/token','/auth/v1/user','/auth/v1/logout','/auth/v1/verify','/auth/v1/otp'].includes(url.pathname))
@@ -104,6 +108,21 @@ function Manager({initial,session}){
   const [source,update]=useState(initial)
   const [inbox,setInbox]=useState(new Map())
   const data=React.useMemo(()=>portfolio(source,!session?'2026-12-28':undefined),[source,session])
+  const live=production&&!!session&&!demo
+  const api=live?gateway(session,base,PUBLIC_KEY):null
+  const [uncertain,block]=useState(false),pending=useRef(false)
+  async function commit(action,p){
+    if(!api||pending.current||uncertain)throw Error('Refresh first')
+    pending.current=true
+    try{
+      const result=action==='send'?await api.send(p):await api.action(action,p)
+      if(!result)throw Error('Unknown result')
+      const refreshed=await readPortfolio(session,base,PUBLIC_KEY,AbortSignal.timeout(25000),fetch,true)
+      portfolio(refreshed)
+      update(refreshed)
+    }catch(error){block(true);throw error}
+    finally{pending.current=false}
+  }
   async function save(table,row,patch){
     const changed=demo?correction(table,row,patch):await persist(session,base,PUBLIC_KEY,table,row,patch)
     update(prev=>({...prev,[table]:prev[table].map(x=>x.id===row.id?{...x,...changed}:x)}))
@@ -118,7 +137,8 @@ function Manager({initial,session}){
   function deliver(draft){
     if(demo)setInbox(prev=>prev.has(draft.key)?prev:new Map(prev).set(draft.key,draft))
   }
-  return <Workspace.Provider value={{demo,trial,source,save,inbox,deliver,simulate}}>
+  return <Workspace.Provider value={{demo,trial,source,save,inbox,deliver,simulate,live,api,commit}}>
+    {uncertain&&<p role="alert" className="warning">We couldn’t verify the latest records. Refresh and check the ledger before trying again.</p>}
     {trial&&<div className="trial bar" role="status"><b>Test copy · Changes stay in this tab. Nothing is saved to your account.</b><button onClick={reset}>Discard test changes</button></div>}
     <Portfolio data={data} demo={demo}/>
   </Workspace.Provider>
@@ -130,7 +150,7 @@ function Reader({session,version}){
     const ctrl=new AbortController()
     load(null);fail(false)
     const timer=setTimeout(()=>{ctrl.abort();fail(true)},25000)
-    readPortfolio(session,base,PUBLIC_KEY,ctrl.signal).then(result=>{
+    readPortfolio(session,base,PUBLIC_KEY,ctrl.signal,fetch,INTEGRATED).then(result=>{
       if(!ctrl.signal.aborted){portfolio(result);load(result)}
     }).catch(()=>{if(!ctrl.signal.aborted)fail(true)}).finally(()=>clearTimeout(timer))
     return ()=>{clearTimeout(timer);ctrl.abort()}
@@ -139,18 +159,21 @@ function Reader({session,version}){
   if(!data)return <main role="status">Checking property balances…</main>
   return <Manager initial={data} session={session}/>
 }
-const rentWalkthrough=location.search==='?example=rent'
+const rentWalkthrough=example==='rent'
 function App(){
-  const [session,set]=useState(undefined),[demo,show]=useState(rentWalkthrough),[version,refresh]=useState(0)
+  const [session,set]=useState(undefined),[demo,show]=useState(rentWalkthrough||sampleOnly),[version,refresh]=useState(0)
   const [error,fail]=useState(callbackFailed?'Sign-in wasn’t completed. Please try again.':'')
   useEffect(()=>{
-    if(rentWalkthrough){set(null);return}
-    const {data}=auth.onAuthStateChange((event,value)=>{set(value);if(value){show(false);fail('')}})
+    if(rentWalkthrough||sampleOnly){set(null);return}
+    const {data}=auth.onAuthStateChange((event,value)=>{
+      if(INTEGRATED&&!value){location.replace('/#/signin?redirect=/workspace/');return}
+      set(value);if(value){show(false);fail('')}})
     const restore=e=>{if(e.persisted)location.reload()}
     window.addEventListener('pageshow',restore)
     return ()=>{data.subscription.unsubscribe();window.removeEventListener('pageshow',restore)}
   },[])
   async function exit(){
+    if(demo&&sampleOnly)return location.replace(production?'/':'/workspace/?example='+(rentWalkthrough?'bills':'rent'))
     if(demo&&rentWalkthrough)return location.replace(location.origin+'/')
     if(demo)return show(false)
     try{const result=await auth.signOut({scope:'local'});if(result.error)throw result.error}
@@ -158,9 +181,12 @@ function App(){
   }
   return <>
     <header><div className="wrap bar"><div className="brand"><i><Layers/></i> Settleroo</div>
-      <div className="tools"><small className="label"><Lock/>{demo?'Sample data':session?'Account preview':'Preview'}</small>
+      <div className="tools">
+        {INTEGRATED&&session&&<a href="/dashboard">Dashboard</a>}
+        {sampleOnly&&<a href={rentWalkthrough?'?example=bills':'?example=rent'}>{rentWalkthrough?'Try supplier bills':'Try rent'}</a>}
+        <small className="label"><Lock/>{demo?'Sample data':session?(production?'Live account':'Account preview'):'Preview'}</small>
         {session&&<button onClick={()=>refresh(n=>n+1)}><RefreshCw/> Refresh</button>}
-        {(demo||session)&&<button onClick={exit}><LogOut/>{demo?'Exit demo':'Sign out'}</button>}</div>
+        {!sampleOnly&&(demo||session)&&<button onClick={exit}><LogOut/>{demo?'Exit demo':'Sign out'}</button>}</div>
     </div></header>
     {error&&<p role="alert" className="warning wrap">{error}</p>}
     {session===undefined?<main role="status">Checking sign-in…</main>:session?<Reader key={session.user.id+"-"+version} session={session} version={version}/>:demo?<Manager initial={rentWalkthrough?rentExample():sample()}/>:<Login demo={()=>show(true)}/>}
