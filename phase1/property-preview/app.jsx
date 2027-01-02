@@ -182,7 +182,13 @@ function App(){
   return <>
     <header><div className="wrap bar"><div className="brand"><i><Layers/></i> Settleroo</div>
       <div className="tools">
-        {INTEGRATED&&session&&<a href="/dashboard">Dashboard</a>}
+        {INTEGRATED&&session&&<>
+          <a href="/dashboard">Dashboard</a>
+          <a href="/properties">Manage properties</a>
+          <a href="/workspace/?example=bills">Try sample bills</a>
+          {session.user.app_metadata?.operator===true&&<a href="/operator">Founder</a>}
+        </>}
+        {sampleOnly&&production&&<a href="/workspace/">Back to live account</a>}
         {sampleOnly&&<a href={rentWalkthrough?'?example=bills':'?example=rent'}>{rentWalkthrough?'Try supplier bills':'Try rent'}</a>}
         <small className="label"><Lock/>{demo?'Sample data':session?(production?'Live account':'Account preview'):'Preview'}</small>
         {session&&<button onClick={()=>refresh(n=>n+1)}><RefreshCw/> Refresh</button>}

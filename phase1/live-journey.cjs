@@ -82,6 +82,8 @@ async function test(){
     assert.equal(destination('?redirect='+encodeURIComponent(target)),'/dashboard')
   }
   assert.equal(destination('?redirect=/pricing&plan=pro&period=month&unknown=123'),'/pricing?plan=pro&period=month')
+  assert.equal(destination('?redirect=/dashboard'),'/dashboard')
+  assert.equal(destination('?redirect=/workspace/'),'/workspace/')
   const login=open('/#/signin',{'settleroo-phase1-session':'obsolete'})
   await login.find('button','Continue with Google')
   ;(await login.find('button','Email me a sign-in link')).click()
@@ -90,7 +92,7 @@ async function test(){
   fireEvent.change(await login.find('input[type=email]'),{target:{value:owner.email}})
   fireEvent.change(await login.find('input[type=password]'),{target:{value:'test-only'}})
   ;(await login.find('button','Sign in')).click()
-  assert.equal((await login.find('a','Opening your dashboard')).pathname,'/dashboard')
+  assert.equal((await login.find('a','Opening your dashboard')).pathname,'/workspace/')
   const storage={...login.w.localStorage}
   const key=Object.keys(storage).find(k=>/^sb-.+-auth-token$/.test(k))
   assert.ok(key && !storage['settleroo-phase1-session'])
@@ -103,7 +105,7 @@ async function test(){
   assert.equal(guard.calls.length,0)
   guard.close()
   const home=open('/',storage)
-  assert.equal((await home.find('a','Opening your dashboard')).pathname,'/dashboard')
+  assert.equal((await home.find('a','Opening your dashboard')).pathname,'/workspace/')
   home.close()
   const dashboard=open('/dashboard',storage)
   await dashboard.find('h1','Your portfolio')
@@ -116,6 +118,8 @@ async function test(){
   try{
     await workspace.find('h1','Property overview')
     await workspace.find('button','Supplier inbox')
+    assert.equal((await workspace.find('a','Manage properties')).pathname,'/properties')
+    assert.equal((await workspace.find('a','Try sample bills')).search,'?example=bills')
     assert.equal(workspace.calls.length,7)
     const click=async text=>(await workspace.find('button',text)).click()
     workspace.w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
