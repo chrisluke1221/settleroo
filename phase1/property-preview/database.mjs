@@ -44,6 +44,7 @@ await db.exec(`
  insert into rent_rates(landlord_id,tenant_id,amount_cents,frequency,effective_from) values ('${a}','${a}',30000,'weekly','2020-01-01');
 `)
 await db.exec(sql('2027010109'))
+await db.exec(sql('2027010209'))
 await as(a)
 const version=(await one('select updated_at::text as v from properties')).v
 const tenants=await rows('select id,room,name,move_in_date::text,number_of_occupants from tenants order by id')
@@ -99,5 +100,32 @@ await rpc('tenancy',{confirmed:true,tenant:r,version:v,rates:[],action:'move-out
 assert.equal((await one('select status from tenants where id=$1',r)).status,'former')
 await as(b)
 for(const name of ['utility_inboxes','workspace_imports','workspace_statements'])assert.equal((await rows('select * from '+name)).length,0)
+// A future utility must still work after a confirmed undated closure.
+const close={confirmed:true,settled:true,tenant:a,property:a,version:tenancy.version}
+await assert.rejects(rpc('close_settled',close))
+await as(a)
+await assert.rejects(rpc('close_settled',close),/open or incomplete/)
+await rows("update bill_splits set status='paid',amount_paid=owed_amount where tenant_id=$1",a)
+for(const patch of [{confirmed:false},{settled:false},{settled:'true'},{property:b},{version:'2020-01-01'},{tenant:r,version:v}])
+  await assert.rejects(rpc('close_settled',{...close,...patch}))
+await rows("update bills set needs_reissue=true where id=$1",a)
+await assert.rejects(rpc('close_settled',close),/open or incomplete/)
+await rows("update bills set needs_reissue=false where id=$1",a)
+const before=await rows('select * from bill_splits order by id')
+const rates=await rows('select * from rent_rates order by id')
+assert.equal(await rpc('close_settled',close),a)
+await assert.rejects(rpc('close_settled',close))
+assert.deepEqual(await rows('select * from bill_splits order by id'),before)
+assert.deepEqual(await rows('select * from rent_rates order by id'),rates)
+assert.deepEqual(await one('select status, move_out_date, closed_without_date_at is not null as marked from tenants where id=$1',a),
+  {status:'former',move_out_date:null,marked:true})
+const later={...input,start:'2020-02-01',end:'2020-02-08',due:'2020-02-20'}
+await assert.rejects(rpc('issue',later),/Review occupants/)
+later.shares=computeSplits(tenants.filter(x=>x.id===r),later.start,later.end,90.01)
+const bill=await rpc('issue',later)
+assert.deepEqual(await rows('select tenant_id,owed_amount::text from bill_splits where bill_id=$1',bill),[{tenant_id:r,owed_amount:'90.01'}])
+await rows("update tenants set closed_without_date_at=null where id=$1",a)
+await assert.rejects(rpc('issue',{...later,kind:'water'}),/Missing move-out date/)
+console.log('PASS confirmed zero balance only, owner check, stale reviews, no history changes, new roster and legacy guard')
 console.log('PASS two owners, entitlements, atomic shares, tenant statements, audit, retries, receipts, schedule and move-out')
 } catch(e){ console.error(e.message,e.position,e.where,e.stack?.split('\n').slice(-3));process.exitCode=1 } finally{await db.close()}

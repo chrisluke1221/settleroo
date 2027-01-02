@@ -9,7 +9,7 @@ const columns={
 export async function readPortfolio(session,base,publicKey,signal,request=fetch,integrated=false) {
   if(!session?.user?.id||!session.access_token)throw Error('Sign in first')
   const owner=session.user.id
-  const fields=integrated?{...columns,bills:columns.bills+',bill_types',
+  const fields=integrated?{...columns,tenants:columns.tenants+',closed_without_date_at',bills:columns.bills+',bill_types,tenant_id',
     workspace_imports:'id,supplier,fingerprint,debit_date,provider_due,issue_date',
     workspace_statements:'id,tenant_id,property_id,period,accepted_at'}:columns
   async function load(table) {

@@ -60,7 +60,8 @@ function Ledger({rows,asOf,statement=false}){
 }
 function Who({people,open,asOf,filter,set,query,search}){
   const choices={
-    'All':()=>true,'Overdue':t=>t.overdue>0,'Owing':t=>t.outstanding>0,
+    'All':t=>!t.closed_without_date_at||t.outstanding>0||t.status==='Check bills'||!!query.trim(),
+    'Former tenants':t=>former(t,asOf),'Overdue':t=>t.overdue>0,'Owing':t=>t.outstanding>0,
     'Upcoming':t=>t.outstanding>t.overdue+t.undated,
     'Paid up':t=>t.status==='Paid up','No due date':t=>t.undated>0,
     'Repeat late':t=>t.history.late.length>=2,'No charges':t=>!t.rows.length
@@ -73,7 +74,7 @@ function Who({people,open,asOf,filter,set,query,search}){
     <div className="bar"><div><h2>Who owes me?</h2><small>{count(owing.length,'tenant')} with a balance · {count(people.filter(t=>t.status==='Paid up').length,'tenant')} paid up · {count(people.filter(t=>!t.rows.length).length,'tenant')} with no charges</small></div>
       <div className="tools"><input type="search" aria-label="Find tenant or property" placeholder="Tenant, room or property" value={query} onChange={e=>search(e.target.value)}/>
         <select aria-label="Payment status" value={filter} onChange={e=>set(e.target.value)}>
-          {Object.entries(choices).map(([label,test])=><option key={label} value={label}>{label} ({people.filter(test).length})</option>)}
+          {Object.entries(choices).map(([label,test])=><option key={label} value={label}>{label==='All'&&!query.trim()&&people.some(t=>t.closed_without_date_at)?'Overview':label} ({people.filter(test).length})</option>)}
         </select>
       </div>
     </div>
@@ -87,9 +88,11 @@ function Who({people,open,asOf,filter,set,query,search}){
       <div className="history"><span className="mobile">Marked late · </span>{timingText(t)}</div>
       <div className="right"><b>{money(amount(t))}</b>{focus&&amount(t)!==t.outstanding&&<small>{money(t.outstanding)} total</small>}</div><ChevronRight/>
     </button>)}
+    {filter==='All'&&!query&&people.some(t=>t.closed_without_date_at)&&
+      <button onClick={()=>set('Former tenants')}>View former tenants <ChevronRight/></button>}
     {!result.length&&<p className="empty">No tenants match this view.</p>}
     <details className="note"><summary>How balances and late dates work</summary>
-      <p>Owing includes overdue, upcoming and undated charges. Paid up means no open recorded shares. Check any bill warnings before relying on a zero balance. Former tenants stay visible.</p>
+      <p>Owing includes overdue, upcoming and undated charges. Paid up means no open recorded shares. Check any bill warnings before relying on a zero balance. Choose Former tenants or search by name to see closed tenancies. Any remaining balance stays visible.</p>
       <p>Late dates count distinct due dates marked paid after the deadline, out of completed dates with reliable timing in the past 12 months. Two or more appear under Repeat late. Multiple bills due together count once. Open debts appear separately.</p>
       <p>Backfilled charges, transferred balances, flagged bills and missing dates are excluded from timing. Payment dates reflect when a payment was marked in Settleroo, which may differ from when the bank received it. Dates use Melbourne time.</p>
     </details>
@@ -222,7 +225,7 @@ export default function Portfolio({data,demo}){
           return <button className="card house" key={p.id} onClick={()=>go(p.id)}>
             <div className="bar"><i><Building2/></i><ChevronRight/></div>
             <h3>{p.name}</h3><small>{p.address}</small>
-            <div className="house-foot"><span>{count(p.people.length,'tenant')}</span><b>{money(s.outstanding)} left</b></div>
+            <div className="house-foot"><span>{count(p.people.filter(t=>!former(t,asOf)).length,'current tenant')}</span><b>{money(s.outstanding)} left</b></div>
             {s.overdue>0&&<small className="danger">{money(s.overdue)} overdue</small>}
           </button>
         })}</div></section>}

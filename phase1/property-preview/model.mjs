@@ -63,12 +63,13 @@ export function portfolio(source,asOf=today()) {
     const bill={...b,total:cents(b.total_amount),month:b.billing_period_end.slice(0,7),rows:[]}
     bills.set(b.id,bill)
     if(b.status!=='draft') property.bills.push(bill)
+    else if(tenants.has(b.tenant_id))tenants.get(b.tenant_id).hasDraft=true
   }
   const rows=[]
   for(const split of source.bill_splits){
     const bill=bills.get(split.bill_id),person=tenants.get(split.tenant_id)
     if(!bill||!person||person.property_id!==bill.property_id) throw Error('Incomplete ledger')
-    if(bill.status==='draft')continue
+    if(bill.status==='draft'){person.hasDraft=true;continue}
     const owed=cents(split.owed_amount),carry=cents(split.carried_over_amount??0)
     const forward=!!split.carried_forward_into_split_id
     const remaining=forward||split.status==='paid'?0:Math.max(0,owed-cents(split.amount_paid??0))

@@ -109,7 +109,7 @@ export default function Supplier({propertyId,data,openStatements}){
     e.preventDefault()
     const place=data.properties.find(p=>p.id===form.property)
     if(!place)return fail('Select the supply property.')
-    if(place.people.some(t=>(t.tenancyStatus||t.status)==='former'&&!t.move_out_date&&t.move_in_date<=form.periodEnd))
+    if(place.people.some(t=>(t.tenancyStatus||t.status)==='former'&&!t.move_out_date&&!t.closed_without_date_at&&t.move_in_date<=form.periodEnd))
       return fail('Check missing move-out dates on this property before splitting.')
     if([...inbox.values()].some(m=>m.property===place.id&&m.month===form.periodEnd.slice(0,7)))
       return fail('A statement for this month has already been simulated. Review before reissuing.')
@@ -117,9 +117,10 @@ export default function Supplier({propertyId,data,openStatements}){
       return fail('Use the property that received this email or import the file into the correct property.')
     if(source.workspace_statements?.some(x=>x.property_id===place.id&&x.period.startsWith(form.periodEnd.slice(0,7))))
       return fail('This month has a confirmed statement. Review it before adding bills.')
-    const result=allocation(form,{...source,properties:source.properties.map(p=>({...p,code:p.id}))},{[place.id]:rule},data.asOf,true)
+    const excluded=place.people.filter(t=>t.closed_without_date_at&&t.move_in_date<=form.periodEnd)
+    const result=allocation(form,{...source,tenants:source.tenants.filter(t=>!t.closed_without_date_at),properties:source.properties.map(p=>({...p,code:p.id}))},{[place.id]:rule},data.asOf,true)
     if(result.error)return fail(result.error.replace('Completed','Bills'))
-    fail('');split(result)
+    fail('');split({...result,excluded})
   }
   async function approve(){
     if(busy)return
@@ -165,6 +166,7 @@ export default function Supplier({propertyId,data,openStatements}){
         <h3>{preview.place.name} · {form.supplier} · {form.billType}</h3>
         <p>{form.periodStart} – {form.periodEnd} · Due {preview.deadline}</p>
         <small>{form.billType==='internet'?'Equal share per person':'Weighted by days of occupancy and people per room'}</small>
+        {!!preview.excluded.length&&<small>Excluded by settled move-out · {preview.excluded.map(t=>t.name).join(', ')}</small>}
         {preview.shares.map(r=><div key={r.tenant_id} className="bar note"><span>{r.tenant_name} · {r.room}</span><b>{currency(Math.round(r.owed_amount*100))}</b></div>)}
         <b>Current charges · {currency(preview.cents)}</b>
         <button className="btn-primary" disabled={!!busy||!!error} onClick={approve}>{busy|| (live?'Confirm and save bill':'Add to test statement')}</button><button disabled={!!busy} onClick={()=>{split(null);fail('')}}>Edit details</button>

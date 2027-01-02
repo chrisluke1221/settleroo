@@ -45,6 +45,12 @@ function open(path,storage={},fixtures=ledger){
     if(route==='/api/workspace')return Response.json({invite:true})
     if(workspace){
       const table=route.split('/').pop()
+      if(route==='/rest/v1/rpc/workspace_close_settled'){
+        const {p}=JSON.parse(opts.body)
+        assert.deepEqual(p,{tenant:tenant.id,property:property.id,version:'2027-01-01T00:00:00Z',confirmed:true,settled:true})
+        fixtures.tenants=[{...tenant,status:'former',closed_without_date_at:'2027-01-02T00:00:00Z',move_out_date:null}]
+        return Response.json(tenant.id)
+      }
       if(route==='/rest/v1/rpc/workspace_tenancy'){
         const {p}=JSON.parse(opts.body)
         assert.equal(p.action,'payment')
@@ -135,7 +141,20 @@ async function test(){
     await workspace.find('.record','Paid')
     assert.equal(workspace.calls.filter(x=>x.includes('/rpc/')).length,1)
     assert.equal(workspace.calls.length,15)
-    console.log('PASS workspace shared login, seven scoped reads, reviewed payment only, ledger refresh')
+    await click('Record move-out')
+    await click('I don’t know')
+    const confirm=await workspace.find('button','Close tenancy')
+    assert.ok(confirm.disabled)
+    ;(await workspace.find('dialog input[type=checkbox]')).click()
+    await wait(25)
+    assert.equal(workspace.calls.length,15)
+    assert.equal(confirm.disabled,false)
+    confirm.click()
+    await workspace.find('.rent-plan','Move-out date unknown')
+    assert.equal(workspace.calls.length,23)
+    assert.equal(workspace.calls.filter(x=>x.includes('/rpc/')).length,2)
+    await workspace.find('.record','Paid')
+    console.log('PASS workspace shared login, scoped reads, payment, undated closure and history after refresh')
   }finally{workspace.close()}
   const incomplete=open('/dashboard',storage,{...ledger,bill_splits:[]})
   await incomplete.find('aside','No shares recorded')

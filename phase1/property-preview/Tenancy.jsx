@@ -2,7 +2,7 @@ import React,{useContext,useState} from 'react'
 import {CalendarDays,ArrowRight} from 'lucide-react'
 import {changeRequest} from './live.mjs'
 import {Workspace,Panel} from './controls'
-import {currency,showDate,currentRate,firstOpenDate,changeRate,periods,departure,receipt,dollars} from './tenancy.mjs'
+import {currency,showDate,currentRate,firstOpenDate,changeRate,periods,departure,receipt,dollars,closureBlock} from './tenancy.mjs'
 
 function Review({t,mode,row,today,close}){
   const [saving,wait]=useState(false)
@@ -12,12 +12,22 @@ function Review({t,mode,row,today,close}){
   const [form,set]=useState({from:earliest,frequency:current?.frequency||'weekly',
     amount:row?(row.remaining/100).toFixed(2):current?(current.amount_cents/100).toFixed(2):'',day:''})
   const [step,review]=useState(null),[error,fail]=useState('')
+  const [settled,confirm]=useState(false)
+  const blocked=mode==='move-out'?closureBlock(t,today):''
+  function quickClose(){
+    if(blocked)return
+    fail('')
+    review({undated:true,apply:s=>({...s,tenants:s.tenants.map(r=>r.id===t.id?
+      {...r,status:'former',move_out_date:null,closed_without_date_at:today+'T01:00:00Z'}:r)})})
+  }
   const field=key=>({required:true,value:form[key],onChange:e=>{set({...form,[key]:e.target.value});fail('')}})
   async function submit(){
+    if(saving||(step.undated&&(!settled||blocked)))return
     if(!live){simulate(step.apply);close();return}
     wait(true)
     try{
-      await commit('tenancy',changeRequest(t,mode,row,form,mode==='move-out'?undefined:dollars(form.amount)))
+      if(step.undated)await commit('close_settled',{tenant:t.id,property:t.property_id,version:t.updated_at,confirmed:true,settled})
+      else await commit('tenancy',changeRequest(t,mode,row,form,mode==='move-out'?undefined:dollars(form.amount)))
       close()
     }catch{fail('Save unconfirmed. Refresh before retrying.')}
     finally{wait(false)}
@@ -42,7 +52,7 @@ function Review({t,mode,row,today,close}){
       }
     }catch(err){fail(err.message)}
   }
-  return <Panel busy={saving} title={row?'Record rent payment':mode==='schedule'?'Change rent schedule':'Record move-out'} close={close}>
+  return <Panel busy={saving} title={step?.undated?'Close without a date':row?'Record rent payment':mode==='schedule'?'Change rent schedule':'Record move-out'} close={close}>
     <p>{t.name} · {t.property.name} · {t.room}</p>
     {row&&<div className="note"><b>{showDate(row.bill.billing_period_start)} – {showDate(row.bill.billing_period_end)}</b>
       <small>{currency(row.owed)} original · {currency(row.owed-row.remaining)} paid · {currency(row.remaining)} left</small></div>}
@@ -63,7 +73,22 @@ function Review({t,mode,row,today,close}){
       </>}
       {error&&<p className="warning" role="alert">{error}</p>}
       <button className="btn-primary">Review {mode==='schedule'?'schedule':row?'payment':'move-out'} <ArrowRight/></button>
-    </form>:<div className="editor">
+      {mode==='move-out'&&(blocked?<small>{blocked}</small>:
+        <button className="btn-secondary" type="button" onClick={quickClose}>I don’t know the move-out date</button>)}
+    </form>:step.undated?<div className="editor">
+      <div className="confirm"><b>Outstanding balance · {currency(t.outstanding)}</b></div>
+      <p>We’ll move {t.name} to Former tenants and keep their bill and payment history. The move-out date will stay blank.</p>
+      <small>Rent stops. New bills will exclude this tenant, even for earlier periods. If a final bill is still coming, use the actual date instead.</small>
+      <label className="approval"><input type="checkbox" checked={settled} disabled={saving} onChange={e=>confirm(e.target.checked)}/>
+        I confirm this tenant has moved out and all rent and bills are settled.</label>
+      {error&&<p role="alert" className="warning">{error}</p>}
+      <div className="bar">
+        <button disabled={saving} onClick={()=>{confirm(false);review(null)}}>Back</button>
+        <button className="btn-primary" disabled={saving||!settled||!!error||!!blocked} onClick={submit}>
+          {saving?'Closing…':live?'Close tenancy':'Close in test copy'}
+        </button>
+      </div>
+    </div>:<div className="editor">
       <b>{step.text}</b>
       {step.next&&<div><small>Upcoming rent periods · estimate only</small>{step.next.map(p=><div key={p.start} className="bar note">
         <span>{showDate(p.start)} – {showDate(p.end)}</span><b>{currency(p.totalCents)}</b>
@@ -93,15 +118,15 @@ export function Tenancy({t,today}){
   const affected=t.move_out_date&&t.rows.some(r=>r.bill.billing_period_end>t.move_out_date)
   return <section className="card rent-plan">
     <div className="bar"><div><h2><CalendarDays/> Rent schedule</h2>
-      <p>{former?'Tenancy ended':rate?currency(rate.amount_cents)+' per week · billed '+rate.frequency:'No current rate'}</p>
-      {planned&&<small>From {showDate(planned.effective_from)} · {currency(planned.amount_cents)} per week · {planned.frequency}</small>}
+      <p>{t.closed_without_date_at?'Tenancy closed · Move-out date unknown':former?'Tenancy ended':rate?currency(rate.amount_cents)+' per week · billed '+rate.frequency:'No current rate'}</p>
+      {!former&&planned&&<small>From {showDate(planned.effective_from)} · {currency(planned.amount_cents)} per week · {planned.frequency}</small>}
     </div><div className="tools">
       {!former&&<button className="btn-secondary" onClick={()=>show('schedule')}>Change schedule</button>}
       {!former&&<button onClick={()=>show('move-out')}>Record move-out</button>}
     </div></div>
     {affected&&<p className="warning">Review charges that extend past move-out before collecting.</p>}
     {!!t.rates.length&&<details className="note"><summary>Rent history and scheduled changes</summary>
-      {t.rates.map(r=><div className="bar note" key={r.effective_from}><small>{showDate(r.effective_from)} – {r.effective_to?showDate(r.effective_to):'ongoing'}</small><b>{currency(r.amount_cents)}/week · {r.frequency}</b></div>)}
+      {t.rates.map(r=><div className="bar note" key={r.effective_from}><small>{showDate(r.effective_from)} – {r.effective_to?showDate(r.effective_to):former?'inactive':'ongoing'}</small><b>{currency(r.amount_cents)}/week · {r.frequency}</b></div>)}
     </details>}
     {!live&&(!demo||trial)&&<details className="note"><summary>How do I update my live records?</summary>
       <p>This preview tests rent, receipts and move-outs on a copy. In production use Record payment next to the correct rent period, or Edit tenant details for a move-out or a frequency change starting today.</p>

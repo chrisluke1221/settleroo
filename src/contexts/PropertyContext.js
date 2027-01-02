@@ -383,6 +383,8 @@ export const PropertyProvider = ({ children }) => {
       }
     }
 
+    // Reopening a settled archive must not recalculate historical bills.
+    if (updates.closed_without_date_at === null) return data;
     const currentRoster = await fetchTenantsForProperty(data.property_id, data);
     await recalcUnlockedBillsForProperty(data.property_id, currentRoster);
     return data;
@@ -408,7 +410,10 @@ export const PropertyProvider = ({ children }) => {
     return null;
   };
 
-  const reactivateTenant = async (tenantId) => updateTenant(tenantId, { status: 'active' });
+  const reactivateTenant = async (tenantId) => {
+    const archived = tenants.find(t => t.id === tenantId)?.closed_without_date_at;
+    return updateTenant(tenantId, archived ? { status: 'active', closed_without_date_at: null } : { status: 'active' });
+  };
 
   // Round 2 (partial payment + carry-forward): a tenant's true unresolved
   // remainder across every not-yet-transferred, not-fully-paid UTILITY split

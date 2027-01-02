@@ -173,3 +173,21 @@ test('former status survives the separate payment status summary on the move-out
   assert.equal(t.tenancyStatus,'former')
   assert.equal(t.status,'Overdue')
 })
+
+import {closureBlock} from './tenancy.mjs'
+test('only a settled tenancy with no known end can close undated',()=>{
+  const s=sample(),day='2026-12-28'
+  const blocked=id=>closureBlock(run(s).people.find(p=>p.id===id),day)
+  assert.equal(blocked('Sam'),'')
+  assert.equal(blocked('Lee'),'')
+  assert.match(blocked('Alex'),/390.00/)
+  assert.match(blocked('Kit'),/260.00/)
+  assert.match(blocked('Jo'),/dates/)
+  s.bills[0].needs_reissue=true
+  assert.match(blocked('Sam'),/flagged/)
+  s.bills[0].needs_reissue=false
+  s.bills[0].status='draft'
+  assert.match(blocked('Sam'),/draft/)
+  s.tenants[1].move_out_date='2027-01-10'
+  assert.match(blocked('Sam'),/dates/)
+})

@@ -1584,7 +1584,12 @@ const PropertyDetail = () => {
                     </p>
                   </div>
                   <button
-                    onClick={() => reactivateTenant(tenant.id)}
+                    onClick={() => {
+                      if (tenant.closed_without_date_at && !window.confirm(
+                        'Reopen this settled tenancy? Rent may catch up from the previous schedule and new bills may include this tenant. For a new stay, add a new tenancy instead.'
+                      )) return;
+                      reactivateTenant(tenant.id);
+                    }}
                     className="text-secondary-400 hover:text-primary-600"
                     title="Reactivate"
                   >

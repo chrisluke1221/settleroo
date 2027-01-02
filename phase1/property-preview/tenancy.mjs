@@ -57,3 +57,14 @@ export function receipt(row,amount,date,today){
   if(!valid(date)||date>today)throw Error('Use the actual payment date, no later than today.')
   return {amount_paid:(row.owed-row.remaining+paid)/100,...(paid===row.remaining?{status:'paid',paid_at:date+'T01:00:00Z'}:{})}
 }
+
+// A settled closure never asserts an occupancy end date or creates receipts.
+export function closureBlock(t,today){
+  if(t.tenancyStatus!=='active'||t.move_out_date||!valid(t.move_in_date)||t.move_in_date>today)
+    return 'Check the existing tenancy dates first.'
+  if(t.outstanding!==0)return 'Settle the '+currency(t.outstanding)+' balance before closing without a date.'
+  if(t.hasDraft||t.rows.some(r=>r.bill.warning||r.bill.needs_reissue)||
+    t.property.warnings.some(b=>b.tenant_id===t.id))
+    return 'Review this tenant’s draft or flagged bills before closing without a date.'
+  return ''
+}
