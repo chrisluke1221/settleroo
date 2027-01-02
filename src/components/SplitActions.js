@@ -163,9 +163,13 @@ const SplitActions = ({ split, sendingSplitId, onRevoke, onSetStatus, onRecordPa
     setShowNoAttachmentWarning(false);
   };
 
+  const expired = split.expires_at && Date.parse(split.expires_at) <= Date.now();
+  const reported = Boolean(split.payment_reported_at);
+
   return (
     <div className="flex flex-col space-y-2">
       <div className="flex items-center space-x-2">
+        {expired ? <span className="text-xs">Link expired</span> : <>
         <Tip label="View bill breakdown">
           <a
             href={`/bill/${split.access_token}`}
@@ -184,13 +188,14 @@ const SplitActions = ({ split, sendingSplitId, onRevoke, onSetStatus, onRecordPa
             <Copy className="w-4 h-4" />
           </button>
         </Tip>
-        <Tip label="Revoke this link (rotates the token)">
+        </>}
+        <Tip label="Replace this link and revoke the old one">
           <button
             onClick={handleRevokeClick}
             disabled={revoking}
             className="text-secondary-400 hover:text-danger-600 disabled:opacity-50"
           >
-            <ShieldOff className="w-4 h-4" />
+            {expired ? 'New link' : <ShieldOff className="w-4 h-4" />}
           </button>
         </Tip>
         {revokeFeedback === 'success' && (
@@ -199,7 +204,9 @@ const SplitActions = ({ split, sendingSplitId, onRevoke, onSetStatus, onRecordPa
         {revokeFeedback === 'error' && (
           <span className="text-xs text-danger-600 whitespace-nowrap">Couldn't revoke link</span>
         )}
-        {split.status === 'paid' ? (
+        {reported ? (
+          <a className="text-sm font-medium text-primary-700" href="/workspace/?review=payments">Review reported transfer →</a>
+        ) : split.status === 'paid' ? (
           <Tip label="Reset to no payment recorded">
             <button
               onClick={() => handleStatusClick('pending')}
@@ -226,7 +233,7 @@ const SplitActions = ({ split, sendingSplitId, onRevoke, onSetStatus, onRecordPa
             </button>
           </Tip>
         )}
-        <Tip label={split.email_sent_at ? `Sent ${new Date(split.email_sent_at).toLocaleString()} — click to resend` : 'Send bill email'}>
+        {!reported && !split.carried_forward_into_split_id && split.status !== 'paid' && <Tip label={split.email_sent_at ? `Sent ${new Date(split.email_sent_at).toLocaleString()} — click to resend` : 'Send bill email'}>
           <button
             onClick={handleSendClick}
             disabled={sendingSplitId === split.id}
@@ -237,16 +244,16 @@ const SplitActions = ({ split, sendingSplitId, onRevoke, onSetStatus, onRecordPa
             {split.email_sent_at ? <MailCheck className="w-4 h-4" /> : <Mail className="w-4 h-4" />}
             <span>{sendingSplitId === split.id ? 'Sending...' : split.email_sent_at ? 'Sent' : 'Send'}</span>
           </button>
-        </Tip>
+        </Tip>}
       </div>
       {/* CHR-26: inline no-attachment warning prompt */}
-      {showNoAttachmentWarning && (
+      {!reported && showNoAttachmentWarning && (
         <NoAttachmentWarning
           onConfirm={handleConfirmSendAnyway}
           onCancel={handleCancelSend}
         />
       )}
-      {showPaymentChip && (
+      {!reported && showPaymentChip && (
         <PaymentChip split={split} onSave={handleSavePayment} onCancel={() => setShowPaymentChip(false)} />
       )}
     </div>

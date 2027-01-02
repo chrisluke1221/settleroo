@@ -50,7 +50,7 @@ export function departure(t,day,today){
     affected:t.rows.filter(r=>r.bill.billing_period_end>day)}
 }
 export function receipt(row,amount,date,today){
-  if(row.bill.bill_type!=='rent'||!row.remaining||row.forward||row.bill.warning||row.bill.needs_reissue)
+  if((row.bill.bill_type!=='rent'&&!row.split.payment_reported_at)||!row.remaining||row.forward||row.bill.warning||row.bill.needs_reissue)
     throw Error('Check the original charge first.')
   const paid=dollars(amount)
   if(paid>row.remaining)throw Error('This is more than the remaining rent for this period.')

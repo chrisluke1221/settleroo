@@ -2,9 +2,9 @@ const fs=require('fs')
 const {JSDOM}=require('jsdom')
 const {fireEvent}=require('@testing-library/dom')
 const assert=require('node:assert/strict')
-const read=name=>fs.readFileSync(__dirname+'/../dist/property-review/'+name,'utf8')
+const read=async name=>process.argv[2]?(await fetch(process.argv[2]+'/workspace/'+name)).text():fs.readFileSync(__dirname+'/../dist/property-review/'+name,'utf8')
 async function main(){
- const w=new JSDOM(read('index.html'),{url:'https://test.invalid/?example=rent',runScripts:'outside-only',pretendToBeVisual:true}).window
+ const w=new JSDOM(await read('index.html'),{url:'https://test.invalid/?example=rent',runScripts:'outside-only',pretendToBeVisual:true}).window
  const calls=[]
  Object.assign(w,{TextEncoder,TextDecoder,Headers,Request,Response,AbortController,AbortSignal,structuredClone,scrollTo(){},
   fetch:async url=>{calls.push(url);throw Error('unexpected network')}})
@@ -19,10 +19,16 @@ async function main(){
  const change=async (selector,value)=>{fireEvent.change(d.querySelector(selector),{target:{value}});await tick()}
  const amounts=()=>Array.from(d.querySelectorAll('.totals strong'),el=>el.textContent)
  try{
-  w.eval(read('preview.js'))
+  w.eval(await read('preview.js'))
   for(let i=0;i<20&&!amounts().length;i++)await tick()
   assert.deepEqual(amounts(),['$1,200.00','$600.00','$600.00','$0.00'])
-  await click('Overdue');await click('Taylor');await click('Record payment')
+  await click('Overdue');await click('Taylor');await click('Simulate tenant report')
+  assert.match(d.body.textContent,/Awaiting confirmation/)
+  assert.deepEqual(amounts(),['$1,200.00','$600.00','$600.00','$0.00'])
+  await click('Review transfer');await click('I haven’t received');await click('Apply to test copy')
+  assert.doesNotMatch(d.body.textContent,/Awaiting confirmation/)
+  assert.deepEqual(amounts(),['$1,200.00','$600.00','$600.00','$0.00'])
+  await click('Simulate tenant report');await click('Review transfer')
   assert.match(d.querySelector('dialog').textContent,/21 Dec 2026/)
   await change('dialog input[type=date]','2026-12-21')
   await click('Review payment');await click('Apply to test copy')

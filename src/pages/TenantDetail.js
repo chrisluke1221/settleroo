@@ -247,7 +247,7 @@ const TenantDetail = () => {
   };
 
   const handleBulkMarkPaid = async (rows) => {
-    const ids = rows.map(({ split }) => split.id).filter((id) => selectedSplitIds.includes(id));
+    const ids = rows.filter(({ split }) => !split.payment_reported_at).map(({ split }) => split.id).filter((id) => selectedSplitIds.includes(id));
     if (ids.length === 0) return;
     if (!window.confirm(`Mark ${ids.length} bill${ids.length === 1 ? '' : 's'} as paid?`)) return;
     setBulkMarking(true);
@@ -302,7 +302,7 @@ const TenantDetail = () => {
           <td className="py-2 pr-2 w-6">
             <input
               type="checkbox"
-              checked={selectedSplitIds.includes(split.id)}
+              disabled={!!split.payment_reported_at} checked={selectedSplitIds.includes(split.id)}
               onChange={() => toggleSelectSplit(split.id)}
             />
           </td>
@@ -393,7 +393,7 @@ const TenantDetail = () => {
                   <input
                     type="checkbox"
                     className="mt-1"
-                    checked={selectedSplitIds.includes(split.id)}
+                    disabled={!!split.payment_reported_at} checked={selectedSplitIds.includes(split.id)}
                     onChange={() => toggleSelectSplit(split.id)}
                   />
                   <div>
@@ -509,9 +509,9 @@ const TenantDetail = () => {
               <label className="flex items-center space-x-2 text-secondary-500 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={visible.length > 0 && visible.every(({ split }) => selectedSplitIds.includes(split.id))}
+                  checked={visible.some(({ split }) => !split.payment_reported_at) && visible.every(({ split }) => split.payment_reported_at || selectedSplitIds.includes(split.id))}
                   onChange={(e) => {
-                    const visibleIds = visible.map(({ split }) => split.id);
+                    const visibleIds = visible.filter(({ split }) => !split.payment_reported_at).map(({ split }) => split.id);
                     setSelectedSplitIds((prev) =>
                       e.target.checked
                         ? [...new Set([...prev, ...visibleIds])]

@@ -43,6 +43,7 @@ function Ledger({rows,asOf,statement=false}){
       <Icon type={b.bill_type}/>
       <div><b>{title(b)}</b><small>{period(b)}</small>
         <small>{r.due?'Due '+date(r.due):'No due date'}{r.overdue?' · '+count(days(r.due,asOf),'day')+' overdue':''}</small>
+        {r.split.payment_reported_at&&<small className="caution">Transfer reported · Awaiting confirmation</small>}
         {r.paid&&<small>Marked paid {date(r.paid)}</small>}
         {r.carry>0&&<small>Includes {money(r.carry)} carried in</small>}
         {r.forward&&<small>Balance moved to another bill</small>}
@@ -61,6 +62,7 @@ function Ledger({rows,asOf,statement=false}){
 function Who({people,open,asOf,filter,set,query,search}){
   const choices={
     'All':t=>!t.closed_without_date_at||t.outstanding>0||t.status==='Check bills'||!!query.trim(),
+    'Reported transfers':t=>t.rows.some(r=>r.split.payment_reported_at),
     'Former tenants':t=>former(t,asOf),'Overdue':t=>t.overdue>0,'Owing':t=>t.outstanding>0,
     'Upcoming':t=>t.outstanding>t.overdue+t.undated,
     'Paid up':t=>t.status==='Paid up','No due date':t=>t.undated>0,
@@ -69,6 +71,7 @@ function Who({people,open,asOf,filter,set,query,search}){
   const focus=['Overdue','Upcoming','No due date'].includes(filter)
   const amount=t=>filter==='Overdue'?t.overdue:filter==='Upcoming'?t.outstanding-t.undated-t.overdue:filter==='No due date'?t.undated:t.outstanding
   const owing=people.filter(t=>t.outstanding)
+  const pending=people.filter(choices['Reported transfers'])
   const result=people.filter(t=>choices[filter](t)&&[t.name,t.room,t.property.name,t.property.address].join(' ').toLowerCase().includes(query.toLowerCase().trim()))
   return <section className="card" id="balance-list">
     <div className="bar"><div><h2>Who owes me?</h2><small>{count(owing.length,'tenant')} with a balance · {count(people.filter(t=>t.status==='Paid up').length,'tenant')} paid up · {count(people.filter(t=>!t.rows.length).length,'tenant')} with no charges</small></div>
@@ -78,12 +81,16 @@ function Who({people,open,asOf,filter,set,query,search}){
         </select>
       </div>
     </div>
+    {pending.length>0&&filter!=='Reported transfers'&&<div className="confirm bar">
+      <b>{count(pending.length,'tenant')} awaiting payment review</b>
+      <button onClick={()=>{set('Reported transfers');search('')}}>Review transfers <ChevronRight/></button>
+    </div>}
     {people.length>0&&!query&&filter==='All'&&<p className="note">{people.some(t=>t.overdue)?'Overdue balances appear first.':people.some(t=>t.undated)?'No known overdue charges. Some balances have no due date.':owing.length?'Up to date on recorded deadlines. Remaining balances are due today or later.':people.some(t=>t.rows.length)?'No outstanding balance on recorded shares.':'No charges recorded yet.'}</p>}
     {(filter!=='All'||query)&&<div className="bar reset"><small>{count(result.length,'result')} · {filter} · {money(sum(result,amount))} in this list</small><button onClick={()=>{set('All');search('')}}>Clear filters</button></div>}
     <div className="who heading"><span>Tenant / property</span><span>Status</span><span>Marked late · 12 mo</span><span className="right">{focus?filter:'Outstanding'}</span><span/></div>
     {result.map(t=><button key={t.id} className="who pick" onClick={()=>open(t)}>
       <div><b>{t.name}</b>{former(t,asOf)&&<small>Former tenant</small>}<small>{t.property.name} · {t.room}</small></div>
-      <div><Badge status={t.status}/>{t.overdue>0?<small className="danger">{money(t.overdue)} overdue</small>:t.latest?<small>Due {date(t.latest)}</small>:null}
+      <div><Badge status={t.status}/>{choices['Reported transfers'](t)&&<small className="caution">Transfer reported</small>}{t.overdue>0?<small className="danger">{money(t.overdue)} overdue</small>:t.latest?<small>Due {date(t.latest)}</small>:null}
         {t.undated>0&&<small>{money(t.undated)} undated</small>}</div>
       <div className="history"><span className="mobile">Marked late · </span>{timingText(t)}</div>
       <div className="right"><b>{money(amount(t))}</b>{focus&&amount(t)!==t.outstanding&&<small>{money(t.outstanding)} total</small>}</div><ChevronRight/>
@@ -99,13 +106,14 @@ function Who({people,open,asOf,filter,set,query,search}){
   </section>
 }
 function Tenant({t,asOf,filter}){
-  const [kind,set]=useState(['Owing','Upcoming','Overdue','No due date'].includes(filter)?filter:'All')
+  const [kind,set]=useState(['Owing','Upcoming','Overdue','No due date','Reported transfers'].includes(filter)?filter:'All')
   const h=t.history
   const rows=t.rows.filter(r=>{
     switch(kind){
       case 'Owing':return r.remaining>0
       case 'Upcoming':return r.remaining>0&&r.due&&!r.overdue
       case 'Overdue':return r.overdue
+      case 'Reported transfers':return !!r.split.payment_reported_at
       case 'No due date':return r.remaining>0&&!r.due
       case 'Rent':return r.bill.bill_type==='rent'
       case 'Utilities':return r.bill.bill_type!=='rent'
@@ -123,8 +131,9 @@ function Tenant({t,asOf,filter}){
       {!!h.late.length&&<p className="caution">{h.late.map(date).join(' · ')}</p>}
       <small>{count(h.excluded,'closed date')} excluded from timing · {count(h.missing,'undated charge')} across all history. Dates reflect when Settleroo recorded payment. Historical entries added after their deadline are excluded.</small>
     </article>
+    {kind==='Reported transfers'&&!rows.length&&<div className="confirm bar" role="status">No more reports to review for this tenant.<button onClick={()=>set('All')}>Show all charges</button></div>}
     <section className="card"><div className="bar"><h2>{kind==='All'?'All charges':kind+' · '+money(sum(rows,r=>r.remaining))+' left'}</h2><select aria-label="Charges" value={kind} onChange={e=>set(e.target.value)}>
-      {['All','Owing','Overdue','Upcoming','No due date','Rent','Utilities'].map(k=><option key={k}>{k}</option>)}</select></div><Ledger {...{rows,asOf}}/></section>
+      {['All','Owing','Overdue','Upcoming','No due date','Reported transfers','Rent','Utilities'].map(k=><option key={k}>{k}</option>)}</select></div><Ledger {...{rows,asOf}}/></section>
   </>
 }
 function Bills({bills,heading,asOf}){
@@ -168,7 +177,7 @@ function Statements({property,months,month,select,asOf}){
 export default function Portfolio({data,demo}){
   const {trial}=React.useContext(Workspace)
   const [propertyId,setProperty]=useState(''),[section,view]=useState('Overview'),[selectedId,pick]=useState(null),[selectedMonth,setMonth]=useState('')
-  const [filter,set]=useState('All'),[query,search]=useState('')
+  const [filter,set]=useState(new URLSearchParams(location.search).get('review')==='payments'?'Reported transfers':'All'),[query,search]=useState('')
   function filterBy(choice){
     set(choice);search('')
     const list=document.getElementById('balance-list')

@@ -160,7 +160,7 @@ const Dashboard = () => {
   };
 
   const handleBulkMarkPaid = async (rows) => {
-    const ids = rows.map(({ split }) => split.id).filter((id) => selectedSplitIds.includes(id));
+    const ids = rows.filter(({ split }) => !split.payment_reported_at).map(({ split }) => split.id).filter((id) => selectedSplitIds.includes(id));
     if (ids.length === 0) return;
     if (!window.confirm(`Mark ${ids.length} bill${ids.length === 1 ? '' : 's'} as paid?`)) return;
     setBulkMarking(true);
@@ -595,9 +595,9 @@ const Dashboard = () => {
           <label className="flex items-center space-x-2 text-secondary-500 cursor-pointer">
             <input
               type="checkbox"
-              checked={workQueue.length > 0 && workQueue.every(({ split }) => selectedSplitIds.includes(split.id))}
+              checked={workQueue.some(({ split }) => !split.payment_reported_at) && workQueue.every(({ split }) => split.payment_reported_at || selectedSplitIds.includes(split.id))}
               onChange={(e) =>
-                setSelectedSplitIds(e.target.checked ? workQueue.map(({ split }) => split.id) : [])
+                setSelectedSplitIds(e.target.checked ? workQueue.filter(({ split }) => !split.payment_reported_at).map(({ split }) => split.id) : [])
               }
             />
             <span>Select all</span>
@@ -639,7 +639,7 @@ const Dashboard = () => {
                   <input
                     type="checkbox"
                     className="mt-1.5" aria-label={`Select ${bill.bill_type} for ${split.tenant_name}`}
-                    checked={selectedSplitIds.includes(split.id)}
+                    disabled={!!split.payment_reported_at} checked={selectedSplitIds.includes(split.id)}
                     onChange={() => toggleSelectSplit(split.id)}
                   />
                   <div>

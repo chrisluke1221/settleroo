@@ -1,6 +1,8 @@
 export function changeRequest(t,mode,row,form,cents){
   const common={tenant:t.id,version:t.updated_at,action:mode,confirmed:true}
-  if(row)return {...common,split:row.split.id,paid:row.owed-row.remaining,owed:row.owed,cents,day:form.day}
+  if(row)return {...common,split:row.split.id,paid:row.owed-row.remaining,owed:row.owed,
+    ...(row.split.payment_reported_at?{property:t.property_id,reported:row.split.payment_reported_at}:{}),
+    ...(mode==='dismiss'?{}:{cents,day:form.day})}
   return {...common,day:mode==='schedule'?form.from:form.day,frequency:form.frequency,cents,
     rates:t.rates.map(r=>[r.id,r.amount_cents,r.frequency,r.effective_from,r.effective_to])}
 }

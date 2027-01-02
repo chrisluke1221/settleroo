@@ -87,6 +87,7 @@ columns in the schema: `rent_rates.amount_cents`, `plans.price_cents_monthly`,
 | `created_at` | timestamptz | |
 | `access_token` | **uuid**, not text | `default gen_random_uuid()`, unique — the tenant's no-login link token. **Not named `token`.** |
 | `status` | text | `check ('pending','viewed','paid')` — `'overdue'`, `'partial'`, `'carried_forward'` are all **derived**, never stored (see `src/lib/paymentStatus.js`) |
+| `payment_reported_at` | timestamptz | Pending tenant report. Null after owner review. Excluded from reminders while pending. The reported balance remains outstanding. |
 | `viewed_at` / `paid_at` | timestamptz | nullable |
 | `email_sent_at` | timestamptz | nullable |
 | `expires_at` | timestamptz | default `now() + 90 days` |
@@ -186,7 +187,10 @@ Append-only, no UPDATE/DELETE. `id`, `bill_id` (→ `bills`), `event_type`
   is only a display name, don't use it as a contact address.
 
 ## RPC signatures worth knowing before writing a new one
-- `revoke_bill_split_token(p_split_id uuid) returns uuid` — the canonical
+- `get_tenant_payment_bill(p_token uuid)` returns scoped JSON rows for unexpired links.
+- `report_bill_payment(p_token uuid,p_remaining_cents bigint)` records an idempotent report and a claimed_paid event. The retired mark_bill_split_paid function is absent.
+- `workspace_review_report(p jsonb)` reconciles a pending report once for the authenticated owner. Dismissal logs payment_report_dismissed. Receipts log partial_payment_recorded or confirmed.
+- `revoke_bill_split_token(p_split_id uuid) returns uuid` (owner only, fresh 90-day link) — the canonical
   pattern for rotating `access_token`: `gen_random_uuid()`, never
   `encode(gen_random_bytes(...), 'base64url')`.
 - `get_bill_split_by_token(p_token uuid) returns table (...)` — the

@@ -119,6 +119,8 @@ Deno.serve(async (req) => {
       .from('bill_splits')
       .select('*, bills!inner(bill_type, total_amount, billing_period_start, billing_period_end, due_date), tenants(email)')
       .neq('status', 'paid')
+      .is('payment_reported_at', null)
+      .gt('expires_at', todayDate.toISOString())
       // Round 2: a split whose remainder has already been carried forward
       // into a later bill is resolved, not overdue — the tenant already got
       // (or will get) a reminder for the new bill that now carries this amount.
@@ -152,7 +154,8 @@ Deno.serve(async (req) => {
       const billLink = `${appUrl}/bill/${split.access_token}`;
       const billType = escapeHtml(split.bills.bill_type);
       const tenantName = escapeHtml(split.tenant_name);
-      const amount = Number(split.owed_amount).toFixed(2);
+      const amount = (Number(split.owed_amount) - Number(split.amount_paid || 0)).toFixed(2);
+      if (!(Number(amount) > 0) || !(Date.parse(split.expires_at) > Date.now())) continue;
 
       const daysOverdue = Math.floor((todayDate.getTime() - new Date(split.bills.due_date).getTime()) / 86400000);
       // Autopilot off (default): keep the exact original single template —

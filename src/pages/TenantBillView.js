@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, Receipt, Calendar, Users, CalendarDays, Paperclip, Mail } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import TenantShell from '../components/TenantShell';
@@ -18,13 +17,13 @@ const TenantBillView = () => {
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
-    const { data, error: rpcError } = await supabase.rpc('get_bill_split_by_token', { p_token: token });
+    const { data, error: rpcError } = await supabase.rpc('get_tenant_payment_bill', { p_token: token });
     if (rpcError || !data || data.length === 0) {
       setError('This bill link is invalid or has expired.');
       setLoading(false);
       return;
     }
-    setSplit(data[0]);
+    setSplit({ ...data[0], carried_forward_into_split_id: data[0].carried_forward });
     setLoading(false);
 
     // A logged-in session here is the landlord previewing their own link —
@@ -40,13 +39,22 @@ const TenantBillView = () => {
     load();
   }, [load]);
 
-  const handleConfirmPaid = async () => {
+  const [reviewing, setReviewing] = useState(false);
+  const handleReport = async () => {
+    if (confirming || split.payment_reported_at) return;
     setConfirming(true);
-    const { error: rpcError } = await supabase.rpc('mark_bill_split_paid', { p_token: token });
-    if (!rpcError) {
-      setSplit((prev) => ({ ...prev, status: 'paid', paid_at: new Date().toISOString() }));
+    try {
+      const { data, error: failure } = await supabase.rpc('report_bill_payment', {
+        p_token: token, p_remaining_cents: remainingCents(split),
+      });
+      if (failure || !data) throw new Error();
+      setSplit(prev => ({ ...prev, payment_reported_at: data }));
+      setReviewing(false);
+    } catch {
+      setError('We couldn’t verify your report. Refresh this link to check the balance. If it has expired, ask your landlord for a new link.');
+    } finally {
+      setConfirming(false);
     }
-    setConfirming(false);
   };
 
   const [openingAttachment, setOpeningAttachment] = useState(false);
@@ -401,35 +409,32 @@ const TenantBillView = () => {
           </button>
         )}
 
-        <AnimatePresence mode="wait">
+        <div aria-live="polite">
           {split.status === 'paid' ? (
-            <motion.div
-              key="paid"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.25 }}
-              className="flex items-center justify-center space-x-2 bg-success-50 border border-success-100 rounded-lg py-3"
-            >
-              <CheckCircle className="w-5 h-5 text-success-600" />
-              <span className="text-success-700 font-medium">You've confirmed this as paid</span>
-            </motion.div>
+            <p className="bg-success-50 text-success-700 rounded-lg p-4"><CheckCircle className="inline w-5 h-5" /> Payment recorded</p>
+          ) : split.carried_forward ? (
+            <p>This balance moved to a newer bill. Please check the latest statement.</p>
+          ) : split.under_review || !remainingCents(split) ? (
+            <p>There’s no transfer to report here. Contact your landlord with any questions.</p>
+          ) : split.payment_reported_at ? (
+            <div className="bg-primary-50 rounded-lg p-4">
+              <strong>Transfer reported · Awaiting confirmation</strong>
+              <p className="text-sm mt-2">Your landlord will check the transfer. The balance stays visible until they record it. Please don’t pay twice.</p>
+              <button onClick={load} className="btn-secondary mt-3">Check status</button>
+            </div>
+          ) : reviewing ? (
+            <div className="bg-primary-50 rounded-lg p-4">
+              <p>Have you already sent a transfer for this bill? Your landlord will verify the amount received.</p>
+              <button className="btn-primary mt-3" disabled={confirming} onClick={handleReport}>{confirming ? 'Reporting…' : 'Yes, report transfer'}</button>
+              <button className="btn-secondary mt-3 ml-2" disabled={confirming} onClick={() => setReviewing(false)}>Cancel</button>
+            </div>
           ) : (
-            <motion.button
-              key="unpaid"
-              onClick={handleConfirmPaid}
-              disabled={confirming}
-              className="btn-primary w-full flex items-center justify-center space-x-2"
-            >
-              <CheckCircle className="w-4 h-4" />
-              <span>{confirming ? 'Confirming...' : "I've Paid This"}</span>
-            </motion.button>
+            <>
+              <button className="btn-primary w-full" onClick={() => setReviewing(true)}>Report a transfer</button>
+              <p className="text-sm text-secondary-600 mt-3 text-center">Use this after paying your landlord directly. No money moves here.</p>
+            </>
           )}
-        </AnimatePresence>
-
-        <p className="text-xs text-secondary-400 mt-4 text-center">
-          This confirms you've settled the amount directly with your landlord (e.g. bank transfer). It does not
-          process a payment.
-        </p>
+        </div>
 
         {split.landlord_email && (
           <p className="text-center mt-3">

@@ -35,7 +35,7 @@ const buildEmailHtml = (split, billLink, isOverdue) => {
   const billType = escapeHtml(split.bills.bill_type);
   const tenantName = escapeHtml(split.tenant_name);
   const room = escapeHtml(split.room);
-  const owedFormatted = `$${Number(split.owed_amount).toFixed(2)}`;
+  const owedFormatted = `$${(Number(split.owed_amount) - Number(split.amount_paid || 0)).toFixed(2)}`;
   const totalFormatted = `$${Number(split.bills.total_amount).toFixed(2)}`;
   const carriedOver = Number(split.carried_over_amount || 0);
   // Round 2: flag a carry-forward remainder as its own line rather than
@@ -43,7 +43,7 @@ const buildEmailHtml = (split, billLink, isOverdue) => {
   // exactly which earlier bill it came from.
   const carryForwardLine =
     carriedOver > 0
-      ? `<p style="font-size: 13px; color: #64748b;">Includes $${carriedOver.toFixed(2)} carried over from an earlier unpaid bill — see the full breakdown below.</p>`
+      ? `<p style="font-size: 13px; color: #64748b;">Your original charge included $${carriedOver.toFixed(2)} carried over from an earlier unpaid bill — see the full breakdown below.</p>`
       : '';
 
   if (isOverdue) {
@@ -55,11 +55,11 @@ const buildEmailHtml = (split, billLink, isOverdue) => {
         </div>
         <div style="border: 1px solid #fecaca; border-top: none; border-radius: 0 0 6px 6px; padding: 20px;">
           <p>Hi ${tenantName},</p>
-          <p>Your share of the ${billType} bill for <strong>${split.bills.billing_period_start} to ${split.bills.billing_period_end}</strong> was due on <strong>${split.bills.due_date}</strong> and hasn't been marked as paid yet.</p>
+          <p>Your remaining balance for the ${billType} bill for <strong>${split.bills.billing_period_start} to ${split.bills.billing_period_end}</strong> was due on <strong>${split.bills.due_date}</strong> and hasn't been marked as paid yet.</p>
           <p style="font-size: 28px; font-weight: bold; color: #dc2626;">${owedFormatted}</p>
           ${carryForwardLine}
           <p style="font-size: 13px; color: #64748b;">
-            That's ${split.percentage}% of the total ${totalFormatted} bill, based on
+            Your original share was ${split.percentage}% of the total ${totalFormatted} bill, based on
             ${split.occupancy_days} day(s) of occupancy with ${split.number_of_occupants} occupant(s) in ${room}.
           </p>
           <p>
@@ -78,10 +78,10 @@ const buildEmailHtml = (split, billLink, isOverdue) => {
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1e293b;">
       <h2 style="text-transform: capitalize;">${billType} Bill</h2>
       <p>Hi ${tenantName},</p>
-      <p>Your share of the ${billType} bill for ${split.bills.billing_period_start} to ${split.bills.billing_period_end} is:</p>
+      <p>Your remaining balance for the ${billType} bill for ${split.bills.billing_period_start} to ${split.bills.billing_period_end} is:</p>
       <p style="font-size: 28px; font-weight: bold; color: #4f46e5;">${owedFormatted}</p>
       ${carryForwardLine}
-      <p>That's ${split.percentage}% of the total ${totalFormatted} bill, based on
+      <p>Your original share was ${split.percentage}% of the total ${totalFormatted} bill, based on
       ${split.occupancy_days} day(s) of occupancy with ${split.number_of_occupants} occupant(s) in ${room}.</p>
       ${split.bills.due_date ? `<p><strong>Due:</strong> ${split.bills.due_date}</p>` : ''}
       <p>
@@ -129,6 +129,10 @@ Deno.serve(async (req) => {
     if (split.landlord_id !== userData.user.id) {
       return jsonResponse({ error: 'Not authorized for this bill' }, 403);
     }
+    if (split.payment_reported_at || split.status === 'paid' || split.carried_forward_into_split_id ||
+        !(Number(split.owed_amount) > Number(split.amount_paid || 0))) {
+      return jsonResponse({ error: 'Review the current balance before sending.' }, 409);
+    }
     const tenantEmail = split.tenants?.email;
     if (!tenantEmail) {
       return jsonResponse({ error: 'This tenant has no email on file' }, 400);
@@ -138,6 +142,12 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Email service not configured' }, 500);
     }
     const appUrl = Deno.env.get('APP_URL') ?? 'https://settleroo.netlify.app';
+    // Never extend an expired URL, even on a deliberate resend.
+    if (!(Date.parse(split.expires_at) > Date.now() + 60000)) {
+      const { data: fresh, error } = await callerClient.rpc('revoke_bill_split_token', { p_split_id: splitId });
+      if (error || !fresh) return jsonResponse({ error: 'Could not renew this bill link.' }, 409);
+      split.access_token = fresh;
+    }
     const billLink = `${appUrl}/bill/${split.access_token}`;
 
     // CHR-25: determine whether this bill is overdue at the moment of sending.
@@ -149,7 +159,7 @@ Deno.serve(async (req) => {
 
     // CHR-25: subject line also reflects urgency
     const billType = split.bills.bill_type;
-    const owedFormatted = `$${Number(split.owed_amount).toFixed(2)}`;
+    const owedFormatted = `$${(Number(split.owed_amount) - Number(split.amount_paid || 0)).toFixed(2)}`;
     const subject = isOverdue
       ? `Action required: your ${billType} bill is overdue — ${owedFormatted}`
       : `Your ${billType} bill: ${owedFormatted} due`;
@@ -175,7 +185,9 @@ Deno.serve(async (req) => {
     await adminClient
       .from('bill_splits')
       .update({ email_sent_at: new Date().toISOString(), expires_at: ninetyDaysFromNow })
-      .eq('id', splitId);
+      .eq('id', splitId)
+      .eq('access_token', split.access_token)
+      .gt('expires_at', new Date().toISOString());
     return jsonResponse({ success: true });
   } catch (err) {
     return jsonResponse({ error: err instanceof Error ? err.message : String(err) }, 500);

@@ -7,6 +7,7 @@ import {currency,showDate,currentRate,firstOpenDate,changeRate,periods,departure
 function Review({t,mode,row,today,close}){
   const [saving,wait]=useState(false)
   const {simulate,demo,live,commit}=useContext(Workspace)
+  const reported=row?.split.payment_reported_at
   const current=currentRate(t,today)
   const earliest=firstOpenDate(t,today)
   const [form,set]=useState({from:earliest,frequency:current?.frequency||'weekly',
@@ -27,7 +28,8 @@ function Review({t,mode,row,today,close}){
     wait(true)
     try{
       if(step.undated)await commit('close_settled',{tenant:t.id,property:t.property_id,version:t.updated_at,confirmed:true,settled})
-      else await commit('tenancy',changeRequest(t,mode,row,form,mode==='move-out'?undefined:dollars(form.amount)))
+      else await commit(reported?'review_report':'tenancy',
+        changeRequest(t,step.dismiss?'dismiss':mode,row,form,step.dismiss||mode==='move-out'?undefined:dollars(form.amount)))
       close()
     }catch{fail('Save unconfirmed. Refresh before retrying.')}
     finally{wait(false)}
@@ -37,7 +39,7 @@ function Review({t,mode,row,today,close}){
     try{
       if(row){
         const patch=receipt(row,form.amount,form.day,today)
-        review({apply:s=>({...s,bill_splits:s.bill_splits.map(r=>r.id===row.split.id?{...r,...patch}:r)}),
+        review({apply:s=>({...s,bill_splits:s.bill_splits.map(r=>r.id===row.split.id?{...r,...patch,payment_reported_at:null}:r)}),
           text:currency(dollars(form.amount))+' received on '+showDate(form.day)+' · '+currency(row.remaining-dollars(form.amount))+' remaining on this period.'})
       }else if(mode==='schedule'){
         const rates=changeRate(t,today,form)
@@ -52,9 +54,9 @@ function Review({t,mode,row,today,close}){
       }
     }catch(err){fail(err.message)}
   }
-  return <Panel busy={saving} title={step?.undated?'Close without a date':row?'Record rent payment':mode==='schedule'?'Change rent schedule':'Record move-out'} close={close}>
+  return <Panel busy={saving} title={step?.undated?'Close without a date':reported?'Review reported transfer':row?'Record rent payment':mode==='schedule'?'Change rent schedule':'Record move-out'} close={close}>
     <p>{t.name} · {t.property.name} · {t.room}</p>
-    {row&&<div className="note"><b>{showDate(row.bill.billing_period_start)} – {showDate(row.bill.billing_period_end)}</b>
+    {row&&<div className="note"><b>{row.bill.bill_type} · {showDate(row.bill.billing_period_start)} – {showDate(row.bill.billing_period_end)}</b>
       <small>{currency(row.owed)} original · {currency(row.owed-row.remaining)} paid · {currency(row.remaining)} left</small></div>}
     {!step?<form className="editor" onSubmit={prepare}>
       {mode==='schedule'?<>
@@ -63,6 +65,7 @@ function Review({t,mode,row,today,close}){
         <label>Start on<input type="date" min={earliest} {...field('from')}/></label>
         <small>Earliest unbilled date · {showDate(earliest)}. Monthly rent uses the days covered in each calendar month.</small>
       </>:row?<>
+        {reported&&<p className="confirm">Check your bank account before confirming. Only enter the amount you received for this bill.</p>}
         <label>New payment received (AUD)<input inputMode="decimal" {...field('amount')}/></label>
         <label>Date received<input type="date" max={today} {...field('day')}/></label>
         <button type="button" onClick={()=>set({...form,day:today})}>Use today’s date</button>
@@ -75,6 +78,11 @@ function Review({t,mode,row,today,close}){
       <button className="btn-primary">Review {mode==='schedule'?'schedule':row?'payment':'move-out'} <ArrowRight/></button>
       {mode==='move-out'&&(blocked?<small>{blocked}</small>:
         <button className="btn-secondary" type="button" onClick={quickClose}>I don’t know the move-out date</button>)}
+      {reported&&<button type="button" onClick={()=>{
+        fail('')
+        review({dismiss:true,text:'Dismiss this report? The balance stays at '+currency(row.remaining)+'. The tenant can report again and normal reminders may resume.',
+          apply:s=>({...s,bill_splits:s.bill_splits.map(r=>r.id===row.split.id?{...r,payment_reported_at:null}:r)})})
+      }}>I haven’t received this transfer</button>}
     </form>:step.undated?<div className="editor">
       <div className="confirm"><b>Outstanding balance · {currency(t.outstanding)}</b></div>
       <p>We’ll move {t.name} to Former tenants and keep their bill and payment history. The move-out date will stay blank.</p>
@@ -96,7 +104,7 @@ function Review({t,mode,row,today,close}){
       {!!step.affected?.length&&<div className="warning">Check {step.affected.length} existing charge(s) covering days after move-out. They won’t be changed.
         {step.affected.map(r=><small key={r.split.id}>{r.bill.bill_type} · through {showDate(r.bill.billing_period_end)}</small>)}</div>}
       {error&&<p role="alert" className="warning">{error}</p>}<div className="bar"><button disabled={saving} onClick={()=>review(null)}>Back</button>
-        <button className="btn-primary" disabled={saving||!!error} onClick={submit}>{saving?'Saving…':live?'Confirm live update':'Apply to test copy'}</button></div>
+        <button className="btn-primary" disabled={saving||!!error} onClick={submit}>{saving?'Saving…':live?(step.dismiss?'Dismiss report':reported?'Confirm receipt':'Confirm live update'):'Apply to test copy'}</button></div>
     </div>}
     {live?<small className="warning">Confirmation updates your live account. No email or transfer will be sent here.</small>:<small className="note">{demo?'Test only.':'This tests a temporary copy of your account.'} No live changes, transfers or emails.</small>}
   </Panel>
@@ -104,8 +112,16 @@ function Review({t,mode,row,today,close}){
 
 export function Payment({row,today}){
   const [open,show]=useState(false)
-  if(row.bill.bill_type!=='rent'||!row.remaining||row.forward||row.bill.warning||row.bill.needs_reissue)return null
-  return <div className="pay span"><button className="btn-secondary" onClick={()=>show(true)}>Record payment</button>
+  const {demo,trial,simulate}=useContext(Workspace)
+  const reported=row.split.payment_reported_at
+  if((row.bill.bill_type!=='rent'&&!reported)||!row.remaining||row.forward||row.bill.warning||row.bill.needs_reissue)return null
+  function sampleReport(){
+    simulate(s=>({...s,bill_splits:s.bill_splits.map(r=>r.id===row.split.id?
+      {...r,payment_reported_at:today+'T01:00:00Z'}:r)}))
+  }
+  return <div className="pay span">
+    <button className="btn-secondary" onClick={()=>show(true)}>{reported?'Review transfer':'Record payment'}</button>
+    {demo&&!trial&&!reported&&row.person.id==='Taylor'&&<button onClick={sampleReport}>Simulate tenant report</button>}
     {open&&<Review t={row.person} mode="payment" row={row} today={today} close={()=>show(false)}/>}</div>
 }
 

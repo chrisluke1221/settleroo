@@ -32,7 +32,15 @@ function open(path,storage={},fixtures=ledger){
     calls.push(route)
     if(route==='/auth/v1/token')return Response.json({access_token:'test-only',refresh_token:'test-refresh',token_type:'bearer',expires_in:3600,user:owner})
     if(route==='/auth/v1/logout')return new Response(null,{status:204})
-    if(route==='/rest/v1/rpc/get_bill_split_by_token')return Response.json(path.endsWith('/sample')?[{
+    if(route==='/rest/v1/rpc/report_bill_payment'){
+      const args=JSON.parse(opts.body)
+      assert.equal(args.p_remaining_cents,3200)
+      if(path.endsWith('/timeout'))return Response.json({message:'Refresh this bill'},{status:400})
+      fixtures.bill_splits[0].payment_reported_at='2027-01-01T03:00:00Z'
+      return Response.json(fixtures.bill_splits[0].payment_reported_at)
+    }
+    if(route==='/rest/v1/rpc/get_tenant_payment_bill')return Response.json(/\/(sample|timeout)$/.test(path)?[{
+      payment_reported_at:fixtures.bill_splits[0].payment_reported_at,
       ...bill,...split,property_name:property.name,status:'viewed',bill_tenant_count:1,percentage:100,
       occupancy_days:31,person_days:31,number_of_occupants:1,bill_total_person_days:31
     }]:[])
@@ -45,6 +53,15 @@ function open(path,storage={},fixtures=ledger){
     if(route==='/api/workspace')return Response.json({invite:true})
     if(workspace){
       const table=route.split('/').pop()
+      if(route==='/rest/v1/rpc/workspace_review_report'){
+        const {p}=JSON.parse(opts.body)
+        assert.equal(p.reported,'2027-01-01T03:00:00Z')
+        assert.equal(p.cents,3200)
+        assert.equal(p.paid,1000)
+        assert.equal(p.confirmed,true)
+        Object.assign(fixtures.bill_splits[0],{payment_reported_at:null,status:'paid',amount_paid:42})
+        return Response.json(split.id)
+      }
       if(route==='/rest/v1/rpc/workspace_close_settled'){
         const {p}=JSON.parse(opts.body)
         assert.deepEqual(p,{tenant:tenant.id,property:property.id,version:'2027-01-01T00:00:00Z',confirmed:true,settled:true})
@@ -198,14 +215,46 @@ async function test(){
   preview.close()
   const tenantPage=open('/bill/test-no-data',storage)
   await tenantPage.find('main','invalid or has expired')
-  assert.deepEqual(tenantPage.calls,['/rest/v1/rpc/get_bill_split_by_token'])
+  assert.deepEqual(tenantPage.calls,['/rest/v1/rpc/get_tenant_payment_bill'])
   tenantPage.close()
-  const statement=open('/bill/sample')
+  const simulation={...ledger,bill_splits:[{...split}],workspace_imports:[],workspace_statements:[]}
+  const statement=open('/bill/sample',{},simulation)
   await statement.find('h1','gas Bill')
   await statement.find('main','$32.00')
   assert.ok(!statement.doc.querySelector('nav'))
-  assert.deepEqual(statement.calls,['/rest/v1/rpc/get_bill_split_by_token'])
+  assert.deepEqual(statement.calls,['/rest/v1/rpc/get_tenant_payment_bill'])
+  ;(await statement.find('button','Report a transfer')).click()
+  ;(await statement.find('button','Cancel')).click()
+  assert.equal(statement.calls.length,1)
+  ;(await statement.find('button','Report a transfer')).click()
+  ;(await statement.find('button','Yes, report transfer')).click()
+  await statement.find('main','Awaiting confirmation')
+  await statement.find('main','$32.00')
+  ;(await statement.find('button','Check status')).click()
+  await statement.find('main','Awaiting confirmation')
+  assert.equal(simulation.bill_splits[0].amount_paid,10)
   statement.close()
+  const check=open('/workspace/',storage,simulation)
+  check.w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+  check.w.HTMLDialogElement.prototype.close=function(){this.open=false}
+  for(const label of ['Review transfers',tenant.name,'Review transfer','Use today','Review payment']){
+    ;(await check.find('button',label)).click()
+    await wait(30)
+  }
+  const confirm=await check.find('button','Confirm receipt')
+  assert.equal(check.calls.length,7)
+  confirm.click()
+  await check.find('main','No more reports')
+  assert.equal(simulation.bill_splits[0].status,'paid')
+  assert.equal(check.calls.filter(x=>x.endsWith('review_report')).length,1)
+  check.close()
+  const timed=open('/bill/timeout',{}, {...ledger,bill_splits:[{...split}]})
+  ;(await timed.find('button','Report a transfer')).click()
+  ;(await timed.find('button','Yes, report transfer')).click()
+  await timed.find('main','couldn’t verify')
+  assert.doesNotMatch(timed.doc.body.textContent,/Awaiting confirmation|Payment recorded/)
+  timed.close()
+  console.log('PASS tenant cancel, report, refresh, owner utility receipt and expired while open')
   const logout=open('/operator',storage)
   await logout.find('h1','Founder dashboard')
   ;(await logout.find('button','Sign out')).click()

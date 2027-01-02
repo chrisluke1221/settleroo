@@ -426,7 +426,7 @@ export const PropertyProvider = ({ children }) => {
   // conflated into one number on a bill they didn't ask to see that on.
   const unresolvedUtilitySplitsForTenant = (tenantId) =>
     billSplits.filter((s) => {
-      if (s.tenant_id !== tenantId || s.carried_forward_into_split_id || s.status === 'paid') return false;
+      if (s.tenant_id !== tenantId || s.payment_reported_at || s.carried_forward_into_split_id || s.status === 'paid') return false;
       const bill = bills.find((b) => b.id === s.bill_id);
       return bill?.bill_type !== 'rent';
     });
@@ -1512,8 +1512,11 @@ export const PropertyProvider = ({ children }) => {
     });
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
+    // The sender replaces expired links. Keep the copy-link action in sync.
+    const { data: renewed } = await supabase.from('bill_splits')
+      .select('access_token, expires_at').eq('id', splitId).maybeSingle();
     setBillSplits((prev) =>
-      prev.map((s) => (s.id === splitId ? { ...s, email_sent_at: new Date().toISOString() } : s))
+      prev.map((s) => (s.id === splitId ? { ...s, ...renewed, email_sent_at: new Date().toISOString() } : s))
     );
 
     // First send locks a utility bill's split — from here, roster changes
@@ -1546,7 +1549,7 @@ export const PropertyProvider = ({ children }) => {
   const revokeSplitToken = async (splitId) => {
     const { data: newToken, error } = await supabase.rpc('revoke_bill_split_token', { p_split_id: splitId });
     if (error) throw error;
-    setBillSplits((prev) => prev.map((s) => (s.id === splitId ? { ...s, access_token: newToken } : s)));
+    setBillSplits((prev) => prev.map((s) => (s.id === splitId ? { ...s, access_token: newToken, expires_at: new Date(Date.now() + 90 * 86400000).toISOString() } : s)));
     // Audit: tenant token rotated by landlord
     const split = billSplits.find((s) => s.id === splitId);
     if (split?.bill_id) {

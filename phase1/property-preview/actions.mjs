@@ -46,7 +46,7 @@ const title=b=>b.bill_type[0].toUpperCase()+b.bill_type.slice(1)
 // Derive the audience and all included lines from one person, never from a screen selection.
 export function message(person,asOf,month){
   const reminder=!month
-  const rows=person.rows.filter(r=>reminder?r.overdue:r.bill.month===month&&r.bill.bill_type!=='rent')
+  const rows=person.rows.filter(r=>reminder?r.overdue&&!r.split.payment_reported_at:r.bill.month===month&&r.bill.bill_type!=='rent')
   if(!rows.length)return null
   const property=person.property
   const blocked=rows.some(r=>r.person!==person||r.bill.property_id!==person.property_id||r.bill.warning||r.bill.needs_reissue)
@@ -56,7 +56,7 @@ export function message(person,asOf,month){
   const subject=reminder?'Payment reminder · '+property.name:monthName(month)+' utilities · '+property.name
   const details=rows.map(r=>{
     const b=r.bill
-    const status=r.forward?'Moved to a later bill':!r.remaining?'Settled':money(r.remaining)+' remaining'
+    const status=r.split.payment_reported_at?'Transfer reported · Awaiting confirmation':r.forward?'Moved to a later bill':!r.remaining?'Settled':money(r.remaining)+' remaining'
     const due=r.due?'Due '+date(r.due):'No due date recorded'
     const paid=r.owed-r.remaining
     return [title(b)+(b.supplier?' · '+b.supplier:'')+' · '+date(b.billing_period_start)+' – '+date(b.billing_period_end),
